@@ -396,6 +396,7 @@ Requires [uv](https://docs.astral.sh/uv/) (Python 3.15, standard library only) a
 
 ```bash
 uv run python -m unittest discover -s tests -v
+uv run ruff check . && uv run ruff format --check .
 uv run python examples/generate-mock-data.py examples/mock-data
 uv run python python/memtier.py report --config examples/mock.ini --output /tmp/mock-report.html
 ```

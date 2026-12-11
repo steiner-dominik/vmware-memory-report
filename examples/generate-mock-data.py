@@ -37,8 +37,13 @@ CLUSTERS = [
     ("vcenter02.example.com", "Branch", 2, 384, 0, 0.12, 0.82, "esx-branch", 24, 0.14),
     ("vcenter02.example.com", "(standalone)", 1, 64, 0, 0.05, 0.20, "esx-witness", 8, 0.05),
 ]
-VM_PREFIXES = {"Metro-Stretched": ["app", "db", "web", "erp", "mq"], "Compute": ["batch", "sql", "etl", "cache"],
-               "VDI": ["vdi-pool-a", "vdi-pool-b"], "Branch": ["fs", "print", "dc"], "(standalone)": ["witness"]}
+VM_PREFIXES = {
+    "Metro-Stretched": ["app", "db", "web", "erp", "mq"],
+    "Compute": ["batch", "sql", "etl", "cache"],
+    "VDI": ["vdi-pool-a", "vdi-pool-b"],
+    "Branch": ["fs", "print", "dc"],
+    "(standalone)": ["witness"],
+}
 
 
 def main():
@@ -59,11 +64,21 @@ def main():
     hosts, vms = [], []
     for vc, cluster, count, dram_gb, nvme_gb, active, consumed, prefix, cores, cpu in CLUSTERS:
         for i in range(count):
-            hosts.append({"vc": vc, "cluster": cluster, "name": "%s-%02d.example.com" % (prefix, i + 1),
-                          "id": "host-%d" % (1000 + len(hosts)), "dram": dram_gb * 1024, "nvme": nvme_gb * 1024,
-                          "tier": "softwareTiering" if nvme_gb else "noTiering", "cores": cores,
-                          "cpu": cpu * rnd.uniform(0.9, 1.1),
-                          "active": active * rnd.uniform(0.85, 1.25), "consumed": consumed * rnd.uniform(0.95, 1.05)})
+            hosts.append(
+                {
+                    "vc": vc,
+                    "cluster": cluster,
+                    "name": "%s-%02d.example.com" % (prefix, i + 1),
+                    "id": "host-%d" % (1000 + len(hosts)),
+                    "dram": dram_gb * 1024,
+                    "nvme": nvme_gb * 1024,
+                    "tier": "softwareTiering" if nvme_gb else "noTiering",
+                    "cores": cores,
+                    "cpu": cpu * rnd.uniform(0.9, 1.1),
+                    "active": active * rnd.uniform(0.85, 1.25),
+                    "consumed": consumed * rnd.uniform(0.95, 1.05),
+                }
+            )
     for h in hosts:
         prefixes = VM_PREFIXES[h["cluster"]]
         # assigned memory is usually above consumed; a tier lets consumed exceed DRAM
@@ -75,9 +90,19 @@ def main():
             if h["cluster"] == "(standalone)":
                 size = 16384
             prefix = rnd.choice(prefixes)
-            vms.append({"vc": h["vc"], "host": h, "name": "%s-%03d" % (prefix, len(vms) + 1), "id": "vm-%d" % (5000 + len(vms)),
-                        "assigned": size, "base": rnd.betavariate(1.2, 4.0), "batch": prefix in ("batch", "etl"),
-                        "vdi": prefix.startswith("vdi"), "balloon": rnd.random() < 0.01})
+            vms.append(
+                {
+                    "vc": h["vc"],
+                    "host": h,
+                    "name": "%s-%03d" % (prefix, len(vms) + 1),
+                    "id": "vm-%d" % (5000 + len(vms)),
+                    "assigned": size,
+                    "base": rnd.betavariate(1.2, 4.0),
+                    "batch": prefix in ("batch", "etl"),
+                    "vdi": prefix.startswith("vdi"),
+                    "balloon": rnd.random() < 0.01,
+                }
+            )
             budget -= size
             if h["cluster"] == "(standalone)":
                 break
@@ -106,13 +131,28 @@ def main():
             avg = int(v["assigned"] * f)
             per_host[h["id"]][0] += 1
             per_host[h["id"]][1] += v["assigned"]
-            vm_rows.append({
-                "Timestamp": mt.iso(ts), "WindowStart": mt.iso(ts - dt.timedelta(hours=1)), "VCenter": v["vc"], "Cluster": h["cluster"],
-                "VMHost": h["name"], "VM": v["name"], "VMId": v["id"], "AssignedMB": v["assigned"], "ReservationMB": 0,
-                "LatencySensitivity": "normal", "Samples": 180, "ActiveAvgMB": avg, "ActiveP95MB": int(min(v["assigned"], avg * 1.18)),
-                "ActiveMaxMB": int(min(v["assigned"], avg * 1.4)), "ConsumedAvgMB": int(v["assigned"] * min(0.98, 0.55 + f)),
-                "ConsumedMaxMB": int(v["assigned"] * min(1.0, 0.6 + f)),
-                "BalloonMaxMB": 256 if v["balloon"] and local_hour == 10 else 0, "SwappedMaxMB": 0})
+            vm_rows.append(
+                {
+                    "Timestamp": mt.iso(ts),
+                    "WindowStart": mt.iso(ts - dt.timedelta(hours=1)),
+                    "VCenter": v["vc"],
+                    "Cluster": h["cluster"],
+                    "VMHost": h["name"],
+                    "VM": v["name"],
+                    "VMId": v["id"],
+                    "AssignedMB": v["assigned"],
+                    "ReservationMB": 0,
+                    "LatencySensitivity": "normal",
+                    "Samples": 180,
+                    "ActiveAvgMB": avg,
+                    "ActiveP95MB": int(min(v["assigned"], avg * 1.18)),
+                    "ActiveMaxMB": int(min(v["assigned"], avg * 1.4)),
+                    "ConsumedAvgMB": int(v["assigned"] * min(0.98, 0.55 + f)),
+                    "ConsumedMaxMB": int(v["assigned"] * min(1.0, 0.6 + f)),
+                    "BalloonMaxMB": 256 if v["balloon"] and local_hour == 10 else 0,
+                    "SwappedMaxMB": 0,
+                }
+            )
         drift = 1 + (ts - start).days * 0.004  # slow growth over the period
         host_rows = []
         for h in hosts:
@@ -123,28 +163,64 @@ def main():
             # Consumed can exceed DRAM only where a tier backs it, never the total memory.
             consumed_mb = int(min(h["dram"] + h["nvme"], h["dram"] * h["consumed"] * drift))
             cpu_pct = min(98.0, h["cpu"] * business * 100.0 * rnd.uniform(0.9, 1.1))
-            host_rows.append({
-                "Timestamp": mt.iso(ts), "WindowStart": mt.iso(ts - dt.timedelta(hours=1)), "VCenter": h["vc"], "Cluster": h["cluster"],
-                "VMHost": h["name"], "HostId": h["id"], "ConnectionState": "connected", "MaintenanceMode": "false",
-                "TieringType": h["tier"], "PhysicalMB": h["dram"] + h["nvme"], "DramMB": h["dram"], "NvmeTierMB": h["nvme"],
-                "VMsOn": per_host[h["id"]][0], "AssignedMB": per_host[h["id"]][1], "Samples": 180,
-                "ActiveAvgMB": int(a), "ActiveP95MB": int(min(h["dram"], a * 1.1)), "ActiveMaxMB": int(min(h["dram"], a * 1.25)),
-                "ConsumedAvgMB": consumed_mb, "ConsumedMaxMB": int(min(h["dram"] + h["nvme"], consumed_mb * 1.03)),
-                "BalloonMaxMB": 0, "SwapUsedMaxMB": 0,
-                "CpuCores": h["cores"], "CpuThreads": h["cores"] * 2, "CpuMhz": 2600,
-                "CpuAvgPct": mt.round1(cpu_pct), "CpuP95Pct": mt.round1(min(99.0, cpu_pct * 1.2)),
-                "CpuMaxPct": mt.round1(min(100.0, cpu_pct * 1.45)),
-                # Only the tiered cluster reports these: they exist from vSphere 9 onwards, and
-                # everywhere else the report derives the split instead.
-                "TierDramMB": min(consumed_mb, h["dram"]) if h["nvme"] else None,
-                "TierNvmeMB": max(0, consumed_mb - h["dram"]) if h["nvme"] else None})
+            host_rows.append(
+                {
+                    "Timestamp": mt.iso(ts),
+                    "WindowStart": mt.iso(ts - dt.timedelta(hours=1)),
+                    "VCenter": h["vc"],
+                    "Cluster": h["cluster"],
+                    "VMHost": h["name"],
+                    "HostId": h["id"],
+                    "ConnectionState": "connected",
+                    "MaintenanceMode": "false",
+                    "TieringType": h["tier"],
+                    "PhysicalMB": h["dram"] + h["nvme"],
+                    "DramMB": h["dram"],
+                    "NvmeTierMB": h["nvme"],
+                    "VMsOn": per_host[h["id"]][0],
+                    "AssignedMB": per_host[h["id"]][1],
+                    "Samples": 180,
+                    "ActiveAvgMB": int(a),
+                    "ActiveP95MB": int(min(h["dram"], a * 1.1)),
+                    "ActiveMaxMB": int(min(h["dram"], a * 1.25)),
+                    "ConsumedAvgMB": consumed_mb,
+                    "ConsumedMaxMB": int(min(h["dram"] + h["nvme"], consumed_mb * 1.03)),
+                    "BalloonMaxMB": 0,
+                    "SwapUsedMaxMB": 0,
+                    "CpuCores": h["cores"],
+                    "CpuThreads": h["cores"] * 2,
+                    "CpuMhz": 2600,
+                    "CpuAvgPct": mt.round1(cpu_pct),
+                    "CpuP95Pct": mt.round1(min(99.0, cpu_pct * 1.2)),
+                    "CpuMaxPct": mt.round1(min(100.0, cpu_pct * 1.45)),
+                    # Only the tiered cluster reports these: they exist from vSphere 9 onwards, and
+                    # everywhere else the report derives the split instead.
+                    "TierDramMB": min(consumed_mb, h["dram"]) if h["nvme"] else None,
+                    "TierNvmeMB": max(0, consumed_mb - h["dram"]) if h["nvme"] else None,
+                }
+            )
         runs = []
         for vc in sorted(set(h["vc"] for h in hosts)):
             vc_vms = [v for v in vms if v["vc"] == vc]
-            runs.append({"Timestamp": mt.iso(ts), "VCenter": vc, "Status": "ok", "Hosts": sum(1 for h in hosts if h["vc"] == vc),
-                         "HostsConnected": sum(1 for h in hosts if h["vc"] == vc), "VMsTotal": len(vc_vms) + len(vc_vms) // 6,
-                         "VMsOn": len(vc_vms), "VMsOff": len(vc_vms) // 6, "VMsSuspended": 0, "Templates": 12, "VMsExcluded": 0,
-                         "VMsWithoutStats": 0, "HostsWithoutStats": 0, "DurationSec": int(rnd.uniform(3, 9)), "Message": ""})
+            runs.append(
+                {
+                    "Timestamp": mt.iso(ts),
+                    "VCenter": vc,
+                    "Status": "ok",
+                    "Hosts": sum(1 for h in hosts if h["vc"] == vc),
+                    "HostsConnected": sum(1 for h in hosts if h["vc"] == vc),
+                    "VMsTotal": len(vc_vms) + len(vc_vms) // 6,
+                    "VMsOn": len(vc_vms),
+                    "VMsOff": len(vc_vms) // 6,
+                    "VMsSuspended": 0,
+                    "Templates": 12,
+                    "VMsExcluded": 0,
+                    "VMsWithoutStats": 0,
+                    "HostsWithoutStats": 0,
+                    "DurationSec": int(rnd.uniform(3, 9)),
+                    "Message": "",
+                }
+            )
         for kind, rows in (("host", host_rows), ("vm", vm_rows), ("run", runs)):
             buf.setdefault((kind, month), []).extend(rows)
         ts += dt.timedelta(hours=1)

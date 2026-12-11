@@ -50,20 +50,74 @@ VERSION = "1.1.0"
 LOG = logging.getLogger("memtier")
 
 HOST_FIELDS = [
-    "Timestamp", "WindowStart", "VCenter", "Cluster", "VMHost", "HostId", "ConnectionState", "MaintenanceMode",
-    "TieringType", "PhysicalMB", "DramMB", "NvmeTierMB", "VMsOn", "AssignedMB", "Samples",
-    "ActiveAvgMB", "ActiveP95MB", "ActiveMaxMB", "ConsumedAvgMB", "ConsumedMaxMB", "BalloonMaxMB", "SwapUsedMaxMB",
-    "CpuCores", "CpuThreads", "CpuMhz", "CpuAvgPct", "CpuP95Pct", "CpuMaxPct",
-    "TierDramMB", "TierNvmeMB",
+    "Timestamp",
+    "WindowStart",
+    "VCenter",
+    "Cluster",
+    "VMHost",
+    "HostId",
+    "ConnectionState",
+    "MaintenanceMode",
+    "TieringType",
+    "PhysicalMB",
+    "DramMB",
+    "NvmeTierMB",
+    "VMsOn",
+    "AssignedMB",
+    "Samples",
+    "ActiveAvgMB",
+    "ActiveP95MB",
+    "ActiveMaxMB",
+    "ConsumedAvgMB",
+    "ConsumedMaxMB",
+    "BalloonMaxMB",
+    "SwapUsedMaxMB",
+    "CpuCores",
+    "CpuThreads",
+    "CpuMhz",
+    "CpuAvgPct",
+    "CpuP95Pct",
+    "CpuMaxPct",
+    "TierDramMB",
+    "TierNvmeMB",
 ]
 VM_FIELDS = [
-    "Timestamp", "WindowStart", "VCenter", "Cluster", "VMHost", "VM", "VMId", "AssignedMB", "ReservationMB",
-    "LatencySensitivity", "Samples", "ActiveAvgMB", "ActiveP95MB", "ActiveMaxMB", "ConsumedAvgMB", "ConsumedMaxMB",
-    "BalloonMaxMB", "SwappedMaxMB",
+    "Timestamp",
+    "WindowStart",
+    "VCenter",
+    "Cluster",
+    "VMHost",
+    "VM",
+    "VMId",
+    "AssignedMB",
+    "ReservationMB",
+    "LatencySensitivity",
+    "Samples",
+    "ActiveAvgMB",
+    "ActiveP95MB",
+    "ActiveMaxMB",
+    "ConsumedAvgMB",
+    "ConsumedMaxMB",
+    "BalloonMaxMB",
+    "SwappedMaxMB",
 ]
 RUN_FIELDS = [
-    "Timestamp", "VCenter", "Status", "Hosts", "HostsConnected", "VMsTotal", "VMsOn", "VMsOff", "VMsSuspended",
-    "Templates", "VMsExcluded", "VMsWithoutStats", "HostsWithoutStats", "DurationSec", "Message", "TierCounters",
+    "Timestamp",
+    "VCenter",
+    "Status",
+    "Hosts",
+    "HostsConnected",
+    "VMsTotal",
+    "VMsOn",
+    "VMsOff",
+    "VMsSuspended",
+    "Templates",
+    "VMsExcluded",
+    "VMsWithoutStats",
+    "HostsWithoutStats",
+    "DurationSec",
+    "Message",
+    "TierCounters",
 ]
 
 HOST_COUNTERS = ["mem.active.average", "mem.consumed.average", "mem.vmmemctl.average", "mem.swapused.average"]
@@ -89,8 +143,13 @@ REPORT_NAME = "MemTier_Report.html"
 # Valid ranges of the report thresholds, shared by the config file, the command line and the container.
 # A threshold of 0 would divide by zero in the sizing, one above 100 would make every verdict pass.
 RANGES = {
-    "candidate_pct": (1, 100), "threshold_pct": (1, 100), "tier_ratio": (0.1, 8),
-    "ram_bound_pct": (1, 100), "cpu_idle_pct": (1, 100), "cold_pct": (0, 100), "hot_pct": (0, 100),
+    "candidate_pct": (1, 100),
+    "threshold_pct": (1, 100),
+    "tier_ratio": (0.1, 8),
+    "ram_bound_pct": (1, 100),
+    "cpu_idle_pct": (1, 100),
+    "cold_pct": (0, 100),
+    "hot_pct": (0, 100),
 }
 
 DEFAULT_CONFIG = """\
@@ -165,6 +224,7 @@ template =
 # ----------------------------------------------------------------------------
 # small helpers
 # ----------------------------------------------------------------------------
+
 
 class MemTierError(Exception):
     pass
@@ -252,9 +312,7 @@ def summarize_pct(values):
     valid = [v for v in values if v is not None and v >= 0]
     if not valid:
         return None, None, None
-    return (round1(sum(valid) / float(len(valid)) / 100.0),
-            round1(p95(valid) / 100.0),
-            round1(max(valid) / 100.0))
+    return (round1(sum(valid) / float(len(valid)) / 100.0), round1(p95(valid) / 100.0), round1(max(valid) / 100.0))
 
 
 def summarize_kb(values):
@@ -262,10 +320,12 @@ def summarize_kb(values):
     valid = [v for v in values if v is not None and v >= 0]
     if not valid:
         return None, None, None, 0
-    return (round_half_up(sum(valid) / float(len(valid)) / 1024.0),
-            round_half_up(p95(valid) / 1024.0),
-            round_half_up(max(valid) / 1024.0),
-            len(valid))
+    return (
+        round_half_up(sum(valid) / float(len(valid)) / 1024.0),
+        round_half_up(p95(valid) / 1024.0),
+        round_half_up(max(valid) / 1024.0),
+        len(valid),
+    )
 
 
 def to_bool(text, default=False):
@@ -318,6 +378,7 @@ def as_int(text):
 # configuration
 # ----------------------------------------------------------------------------
 
+
 class Config(object):
     def __init__(self, path):
         self.path = os.path.abspath(path)
@@ -327,9 +388,16 @@ class Config(object):
         with io.open(self.path, encoding="utf-8") as handle:
             parser.read_file(handle)
         mode = os.stat(self.path).st_mode
-        if (os.name == "posix" and mode & (stat.S_IRWXG | stat.S_IRWXO)
-                and parser.get("vcenter", "password", fallback="").strip()):
-            LOG.warning("config file %s contains a password and is readable by other users - run: chmod 600 %s", self.path, self.path)
+        if (
+            os.name == "posix"
+            and mode & (stat.S_IRWXG | stat.S_IRWXO)
+            and parser.get("vcenter", "password", fallback="").strip()
+        ):
+            LOG.warning(
+                "config file %s contains a password and is readable by other users - run: chmod 600 %s",
+                self.path,
+                self.path,
+            )
         self._load(parser, os.path.dirname(self.path))
 
     @classmethod
@@ -355,8 +423,13 @@ class Config(object):
             try:
                 value = cast(text)
             except ValueError:
-                LOG.warning("[%s] %s = %r is not a number - using %s", section, key, text,
-                            "the default" if default is None else default)
+                LOG.warning(
+                    "[%s] %s = %r is not a number - using %s",
+                    section,
+                    key,
+                    text,
+                    "the default" if default is None else default,
+                )
                 return default
             if (low is not None and value < low) or (high is not None and value > high):
                 LOG.warning("[%s] %s = %s is outside %s..%s - using %s", section, key, text, low, high, default)
@@ -377,8 +450,11 @@ class Config(object):
             self.log_dir = os.path.normpath(os.path.join(base, self.log_dir))
         self.interval_minutes = number("collector", "interval_minutes", 60, 1, 60, int)
         if self.interval_minutes not in INTERVAL_CHOICES:
-            LOG.warning("interval_minutes = %s is not one of %s - using 60",
-                        self.interval_minutes, ", ".join(str(i) for i in INTERVAL_CHOICES))
+            LOG.warning(
+                "interval_minutes = %s is not one of %s - using 60",
+                self.interval_minutes,
+                ", ".join(str(i) for i in INTERVAL_CHOICES),
+            )
             self.interval_minutes = 60
         window = number("collector", "window_minutes", None, None, None, int)
         self.window_minutes = max(5, min(60, window)) if window is not None else self.interval_minutes
@@ -399,11 +475,15 @@ class Config(object):
         self.ram_bound_pct = number("report", "ram_bound_pct", 70.0, *RANGES["ram_bound_pct"])
         self.cpu_idle_pct = number("report", "cpu_idle_pct", 50.0, *RANGES["cpu_idle_pct"])
         self.stretched_cluster = to_bool(parser.get("report", "stretched_cluster", fallback="false"), False)
-        self.stretched_clusters = [c.strip() for c in parser.get("report", "stretched_clusters", fallback="").split(",") if c.strip()]
+        self.stretched_clusters = [
+            c.strip() for c in parser.get("report", "stretched_clusters", fallback="").split(",") if c.strip()
+        ]
         self.cold_pct = number("report", "cold_pct", 40.0, *RANGES["cold_pct"])
         self.hot_pct = number("report", "hot_pct", 75.0, *RANGES["hot_pct"])
         self.title = parser.get("report", "title", fallback="VMware Memory Tiering Report").strip()
-        self.support_contact = parser.get("report", "support_contact", fallback="https://github.com/steiner-dominik/vmware-memory-report/issues").strip()
+        self.support_contact = parser.get(
+            "report", "support_contact", fallback="https://github.com/steiner-dominik/vmware-memory-report/issues"
+        ).strip()
         self.template = parser.get("report", "template", fallback="").strip() or None
 
 
@@ -416,7 +496,8 @@ def setup_logging(log_dir, name, verbose):
     if log_dir:
         ensure_dir(log_dir)
         handler = logging.handlers.RotatingFileHandler(
-            os.path.join(log_dir, "memtier-%s.log" % name), maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8")
+            os.path.join(log_dir, "memtier-%s.log" % name), maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
+        )
         handler.setFormatter(fmt)
         LOG.addHandler(handler)
 
@@ -433,12 +514,13 @@ class RunLock(object):
         self.handle = open(self.path, "a+")
         try:
             import fcntl
+
             fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except ImportError:
             pass  # Windows: no flock, rely on the scheduler
-        except (IOError, OSError):
+        except (IOError, OSError) as exc:
             self.handle.close()
-            raise MemTierError("another run holds the lock %s - exiting" % self.path)
+            raise MemTierError("another run holds the lock %s - exiting" % self.path) from exc
         return self
 
     def __exit__(self, *exc):
@@ -449,6 +531,7 @@ class RunLock(object):
 # ----------------------------------------------------------------------------
 # VI/JSON client (stdlib only)
 # ----------------------------------------------------------------------------
+
 
 def unbox(value):
     """VI/JSON boxes values in 'anyType' positions as {"_typeName": ..., "_value": ...}."""
@@ -509,11 +592,12 @@ class ViJsonClient(object):
                 self.close()
                 raise MemTierError(
                     "TLS error talking to %s: %s. Point [vcenter] ca_file at the vCenter root CA, "
-                    "or set verify_tls = false." % (self.server, exc))
+                    "or set verify_tls = false." % (self.server, exc)
+                ) from exc
             except (http.client.HTTPException, socket.error) as exc:
                 self.close()
                 if attempt == 2:
-                    raise MemTierError("connection to %s failed: %s" % (self.server, exc))
+                    raise MemTierError("connection to %s failed: %s" % (self.server, exc)) from exc
                 LOG.debug("connection reset (%s), retrying", exc)
 
     def _vim_path(self, obj_type, obj_id, member):
@@ -559,12 +643,16 @@ class ViJsonClient(object):
         text = data.decode("utf-8", "replace") if status == 200 else ""
         match = re.search(r"<name>\s*urn:vim25\s*</name>\s*<version>\s*([\d.]+)\s*</version>", text)
         if not match:
-            raise MemTierError("could not detect the vSphere API release of %s (set [vcenter] api_release)" % self.server)
+            raise MemTierError(
+                "could not detect the vSphere API release of %s (set [vcenter] api_release)" % self.server
+            )
         release = match.group(1)
         parts = [int(x) for x in release.split(".")[:3]] + [0, 0, 0]
         if parts[:3] < [8, 0, 1]:
-            raise MemTierError("%s reports API %s - VI/JSON needs vCenter 8.0 U1 or later. "
-                               "Use the PowerShell edition for older vCenters." % (self.server, release))
+            raise MemTierError(
+                "%s reports API %s - VI/JSON needs vCenter 8.0 U1 or later. "
+                "Use the PowerShell edition for older vCenters." % (self.server, release)
+            )
         self.release = release
         return release
 
@@ -572,8 +660,11 @@ class ViJsonClient(object):
         self.detect_release()
         if not self.password:
             raise MemTierError("no password configured (config file or MEMTIER_PASSWORD)")
-        status, resp, data = self._raw("POST", self._vim_path("SessionManager", "SessionManager", "Login"),
-                                       {"userName": self.username, "password": self.password})
+        status, resp, data = self._raw(
+            "POST",
+            self._vim_path("SessionManager", "SessionManager", "Login"),
+            {"userName": self.username, "password": self.password},
+        )
         if status < 300 and resp.getheader("vmware-api-session-id"):
             self.session_id = resp.getheader("vmware-api-session-id")
         else:
@@ -611,20 +702,37 @@ class ViJsonClient(object):
     def retrieve(self, obj_type, paths):
         """Return [(moref_value, {path: value})] for all objects of a type, paging through the results."""
         view_mgr = self.content["viewManager"]
-        view = self.invoke("ViewManager", view_mgr["value"], "CreateContainerView", {
-            "container": self.content["rootFolder"], "type": [obj_type], "recursive": True})
+        view = self.invoke(
+            "ViewManager",
+            view_mgr["value"],
+            "CreateContainerView",
+            {"container": self.content["rootFolder"], "type": [obj_type], "recursive": True},
+        )
         pc = self.content["propertyCollector"]["value"]
         try:
             spec = {
-                "specSet": [{
-                    "_typeName": "PropertyFilterSpec",
-                    "propSet": [{"_typeName": "PropertySpec", "type": obj_type, "all": False, "pathSet": paths}],
-                    "objectSet": [{
-                        "_typeName": "ObjectSpec", "obj": view, "skip": True,
-                        "selectSet": [{"_typeName": "TraversalSpec", "name": "traverseView",
-                                       "type": "ContainerView", "path": "view", "skip": False}],
-                    }],
-                }],
+                "specSet": [
+                    {
+                        "_typeName": "PropertyFilterSpec",
+                        "propSet": [{"_typeName": "PropertySpec", "type": obj_type, "all": False, "pathSet": paths}],
+                        "objectSet": [
+                            {
+                                "_typeName": "ObjectSpec",
+                                "obj": view,
+                                "skip": True,
+                                "selectSet": [
+                                    {
+                                        "_typeName": "TraversalSpec",
+                                        "name": "traverseView",
+                                        "type": "ContainerView",
+                                        "path": "view",
+                                        "skip": False,
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
                 "options": {"_typeName": "RetrieveOptions", "maxObjects": 1000},
             }
             out = []
@@ -695,16 +803,24 @@ class ViJsonClient(object):
         perf = self.content["perfManager"]["value"]
         by_id = dict((v, k) for k, v in counter_map.items())
         per_instance = set(per_instance)
-        metric_ids = [{"_typeName": "PerfMetricId", "counterId": cid,
-                       "instance": "*" if by_id[cid] in per_instance else ""}
-                      for cid in counter_map.values()]
+        metric_ids = [
+            {"_typeName": "PerfMetricId", "counterId": cid, "instance": "*" if by_id[cid] in per_instance else ""}
+            for cid in counter_map.values()
+        ]
         results, failed = {}, []
 
         def run(ids):
-            specs = [{
-                "_typeName": "PerfQuerySpec", "entity": moref(entity_type, eid), "startTime": iso(start),
-                "intervalId": REALTIME_INTERVAL, "format": "normal", "metricId": metric_ids,
-            } for eid in ids]
+            specs = [
+                {
+                    "_typeName": "PerfQuerySpec",
+                    "entity": moref(entity_type, eid),
+                    "startTime": iso(start),
+                    "intervalId": REALTIME_INTERVAL,
+                    "format": "normal",
+                    "metricId": metric_ids,
+                }
+                for eid in ids
+            ]
             if end is not None:
                 for spec in specs:
                     spec["endTime"] = iso(end)
@@ -729,7 +845,7 @@ class ViJsonClient(object):
                         continue
                     instance = s["id"].get("instance") or ""
                     if instance and name not in per_instance:
-                        continue        # instance rollups of ordinary counters are noise
+                        continue  # instance rollups of ordinary counters are noise
                     key = "%s|%s" % (name, instance) if name in per_instance else name
                     if instance or name not in per_instance:
                         series.setdefault(key, []).extend(unbox(s.get("value")) or [])
@@ -740,13 +856,14 @@ class ViJsonClient(object):
 def perf_batches(client, entity_type, ids, counter_map, start, batch_size, per_instance=(), end=None):
     results, failed, run = client.query_perf(entity_type, counter_map, start, per_instance, end)
     for i in range(0, len(ids), batch_size):
-        run(ids[i:i + batch_size])
+        run(ids[i : i + batch_size])
     return results, failed
 
 
 # ----------------------------------------------------------------------------
 # CSV storage
 # ----------------------------------------------------------------------------
+
 
 def widen_csv(path, header, fields):
     """Add new trailing columns to an existing monthly file, in place.
@@ -758,8 +875,9 @@ def widen_csv(path, header, fields):
     """
     LOG.info("adding %d new column(s) to %s", len(fields) - len(header), path)
     tmp = "%s.%d.tmp" % (path, os.getpid())
-    with io.open(path, "r", encoding="utf-8-sig", newline="") as src, \
-            io.open(tmp, "w", encoding="utf-8", newline="") as dst:
+    with io.open(path, "r", encoding="utf-8-sig", newline="") as src, io.open(
+        tmp, "w", encoding="utf-8", newline=""
+    ) as dst:
         reader = csv.reader(src)
         writer = csv.writer(dst, lineterminator="\r\n")
         next(reader, None)
@@ -779,7 +897,7 @@ def append_csv(path, fields, rows):
         with io.open(path, "r", encoding="utf-8-sig", newline="") as handle:
             header = next(csv.reader(handle), [])
         if header != fields:
-            if len(header) < len(fields) and header == fields[:len(header)]:
+            if len(header) < len(fields) and header == fields[: len(header)]:
                 widen_csv(path, header, fields)
             else:
                 raise MemTierError("%s has an unexpected header - move it away and rerun" % path)
@@ -837,6 +955,7 @@ def read_csv(path):
 # collect
 # ----------------------------------------------------------------------------
 
+
 def collect_vcenter(cfg, server, now):
     started = time.time()
     run = dict((k, None) for k in RUN_FIELDS)
@@ -848,10 +967,19 @@ def collect_vcenter(cfg, server, now):
         start = now - _dt.timedelta(minutes=cfg.window_minutes)
 
         clusters = dict((mid, p.get("name")) for mid, p in client.retrieve("ClusterComputeResource", ["name"]))
-        hosts = client.retrieve("HostSystem", ["name", "parent", "hardware.memorySize",
-                                               "runtime.connectionState", "runtime.inMaintenanceMode",
-                                               "hardware.cpuInfo.numCpuCores", "hardware.cpuInfo.numCpuThreads",
-                                               "hardware.cpuInfo.hz"])
+        hosts = client.retrieve(
+            "HostSystem",
+            [
+                "name",
+                "parent",
+                "hardware.memorySize",
+                "runtime.connectionState",
+                "runtime.inMaintenanceMode",
+                "hardware.cpuInfo.numCpuCores",
+                "hardware.cpuInfo.numCpuThreads",
+                "hardware.cpuInfo.hz",
+            ],
+        )
         tier_info = {}
         try:
             for mid, p in client.retrieve("HostSystem", ["hardware.memoryTieringType", "hardware.memoryTierInfo"]):
@@ -859,9 +987,19 @@ def collect_vcenter(cfg, server, now):
         except MemTierError as exc:
             LOG.info("memory tier properties not available on %s (%s) - using hardware.memorySize as DRAM", server, exc)
 
-        vms = client.retrieve("VirtualMachine", [
-            "name", "runtime.powerState", "runtime.host", "runtime.connectionState", "config.template",
-            "config.hardware.memoryMB", "config.memoryAllocation.reservation", "config.latencySensitivity.level"])
+        vms = client.retrieve(
+            "VirtualMachine",
+            [
+                "name",
+                "runtime.powerState",
+                "runtime.host",
+                "runtime.connectionState",
+                "config.template",
+                "config.hardware.memoryMB",
+                "config.memoryAllocation.reservation",
+                "config.latencySensitivity.level",
+            ],
+        )
 
         host_meta = {}
         for mid, p in hosts:
@@ -879,13 +1017,19 @@ def collect_vcenter(cfg, server, now):
             tier_names = [(str(t.get("name") or ""), str(t.get("type") or "")) for t in tiers]
             host_meta[mid] = {
                 "tiers": tier_names,
-                "name": p.get("name"), "cluster": cluster, "state": p.get("runtime.connectionState"),
-                "maint": bool(p.get("runtime.inMaintenanceMode")), "phys": phys_mb, "dram": dram_mb, "nvme": nvme_mb,
+                "name": p.get("name"),
+                "cluster": cluster,
+                "state": p.get("runtime.connectionState"),
+                "maint": bool(p.get("runtime.inMaintenanceMode")),
+                "phys": phys_mb,
+                "dram": dram_mb,
+                "nvme": nvme_mb,
                 "tiering": (tier_info.get(mid) or {}).get("hardware.memoryTieringType") or "",
                 "cores": as_int(p.get("hardware.cpuInfo.numCpuCores")),
                 "threads": as_int(p.get("hardware.cpuInfo.numCpuThreads")),
                 "mhz": round_half_up((p.get("hardware.cpuInfo.hz") or 0) / 1000000.0) or None,
-                "vms_on": 0, "assigned": 0,
+                "vms_on": 0,
+                "assigned": 0,
             }
 
         exclude = re.compile(cfg.exclude_vm_pattern) if cfg.exclude_vm_pattern else None
@@ -920,9 +1064,14 @@ def collect_vcenter(cfg, server, now):
                 hm["assigned"] += assigned
             # "(unknown)": the VM names a host that is not in the inventory; "(none)": no host at all
             missing = "(unknown)" if host_id else "(none)"
-            vm_meta[mid] = {"name": name, "host": hm["name"] if hm else missing, "cluster": hm["cluster"] if hm else missing,
-                            "assigned": assigned, "reservation": p.get("config.memoryAllocation.reservation"),
-                            "latency": p.get("config.latencySensitivity.level") or ""}
+            vm_meta[mid] = {
+                "name": name,
+                "host": hm["name"] if hm else missing,
+                "cluster": hm["cluster"] if hm else missing,
+                "assigned": assigned,
+                "reservation": p.get("config.memoryAllocation.reservation"),
+                "latency": p.get("config.latencySensitivity.level") or "",
+            }
 
         live_hosts = [mid for mid, h in host_meta.items() if h["state"] == "connected"]
         host_counters = client.counter_ids(HOST_COUNTERS)
@@ -931,28 +1080,42 @@ def collect_vcenter(cfg, server, now):
         if tier_counters:
             LOG.info("%s publishes tiering counters: %s", server, ", ".join(tier_counters))
         elif any(h["nvme"] for h in host_meta.values()):
-            LOG.info("%s has hosts with an NVMe tier but publishes no counter with 'tier' in its name "
-                     "(%d counters offered) - tier sizes are reported, current tier usage is not",
-                     server, len(client.counter_lookup()))
+            LOG.info(
+                "%s has hosts with an NVMe tier but publishes no counter with 'tier' in its name "
+                "(%d counters offered) - tier sizes are reported, current tier usage is not",
+                server,
+                len(client.counter_lookup()),
+            )
         cpu_counters = client.optional_counter_ids(HOST_CPU_COUNTERS)
         if not cpu_counters:
-            LOG.info("%s does not publish %s - the CPU columns stay empty",
-                     server, ", ".join(HOST_CPU_COUNTERS))
+            LOG.info("%s does not publish %s - the CPU columns stay empty", server, ", ".join(HOST_CPU_COUNTERS))
         tier_perf = client.optional_counter_ids(HOST_TIER_COUNTERS)
         if tier_perf:
             LOG.info("%s reports memory consumed per tier (%s)", server, ", ".join(sorted(tier_perf)))
         elif any(h["nvme"] for h in host_meta.values()):
-            LOG.info("%s has hosts with an NVMe tier but does not publish %s (vSphere 9 and later do) - "
-                     "the split between DRAM and NVMe is derived from consumed memory instead",
-                     server, ", ".join(HOST_TIER_COUNTERS))
+            LOG.info(
+                "%s has hosts with an NVMe tier but does not publish %s (vSphere 9 and later do) - "
+                "the split between DRAM and NVMe is derived from consumed memory instead",
+                server,
+                ", ".join(HOST_TIER_COUNTERS),
+            )
         host_counters = dict(host_counters, **cpu_counters)
         host_counters.update(tier_perf)
         # The window ends at the run's own timestamp: a query that runs late (large inventories, or
         # a second vCenter after a slow first one) must not reach into the next run's window.
-        host_stats, host_failed = perf_batches(client, "HostSystem", live_hosts, host_counters, start,
-                                               cfg.batch_size, per_instance=tier_perf.keys(), end=now)
-        vm_stats, vm_failed = perf_batches(client, "VirtualMachine", sorted(vm_meta), vm_counters, start,
-                                           cfg.batch_size, end=now)
+        host_stats, host_failed = perf_batches(
+            client,
+            "HostSystem",
+            live_hosts,
+            host_counters,
+            start,
+            cfg.batch_size,
+            per_instance=tier_perf.keys(),
+            end=now,
+        )
+        vm_stats, vm_failed = perf_batches(
+            client, "VirtualMachine", sorted(vm_meta), vm_counters, start, cfg.batch_size, end=now
+        )
 
         hosts_without = 0
         for mid in sorted(host_meta, key=lambda k: (host_meta[k]["cluster"], host_meta[k]["name"])):
@@ -966,17 +1129,40 @@ def collect_vcenter(cfg, server, now):
             tier_dram, tier_nvme = tier_consumed(series, h["tiers"])
             if h["state"] == "connected" and not samples:
                 hosts_without += 1
-            host_rows.append({
-                "Timestamp": iso(now), "WindowStart": iso(start), "VCenter": server, "Cluster": h["cluster"],
-                "VMHost": h["name"], "HostId": mid, "ConnectionState": h["state"], "MaintenanceMode": str(h["maint"]).lower(),
-                "TieringType": h["tiering"], "PhysicalMB": h["phys"], "DramMB": h["dram"], "NvmeTierMB": h["nvme"],
-                "VMsOn": h["vms_on"], "AssignedMB": h["assigned"], "Samples": samples,
-                "ActiveAvgMB": a_avg, "ActiveP95MB": a_p95, "ActiveMaxMB": a_max, "ConsumedAvgMB": c_avg,
-                "ConsumedMaxMB": c_max, "BalloonMaxMB": b_max, "SwapUsedMaxMB": s_max,
-                "CpuCores": h["cores"], "CpuThreads": h["threads"], "CpuMhz": h["mhz"],
-                "CpuAvgPct": cpu_avg, "CpuP95Pct": cpu_p95, "CpuMaxPct": cpu_max,
-                "TierDramMB": tier_dram, "TierNvmeMB": tier_nvme,
-            })
+            host_rows.append(
+                {
+                    "Timestamp": iso(now),
+                    "WindowStart": iso(start),
+                    "VCenter": server,
+                    "Cluster": h["cluster"],
+                    "VMHost": h["name"],
+                    "HostId": mid,
+                    "ConnectionState": h["state"],
+                    "MaintenanceMode": str(h["maint"]).lower(),
+                    "TieringType": h["tiering"],
+                    "PhysicalMB": h["phys"],
+                    "DramMB": h["dram"],
+                    "NvmeTierMB": h["nvme"],
+                    "VMsOn": h["vms_on"],
+                    "AssignedMB": h["assigned"],
+                    "Samples": samples,
+                    "ActiveAvgMB": a_avg,
+                    "ActiveP95MB": a_p95,
+                    "ActiveMaxMB": a_max,
+                    "ConsumedAvgMB": c_avg,
+                    "ConsumedMaxMB": c_max,
+                    "BalloonMaxMB": b_max,
+                    "SwapUsedMaxMB": s_max,
+                    "CpuCores": h["cores"],
+                    "CpuThreads": h["threads"],
+                    "CpuMhz": h["mhz"],
+                    "CpuAvgPct": cpu_avg,
+                    "CpuP95Pct": cpu_p95,
+                    "CpuMaxPct": cpu_max,
+                    "TierDramMB": tier_dram,
+                    "TierNvmeMB": tier_nvme,
+                }
+            )
 
         vms_without = counts["unreachable"]
         for mid in sorted(vm_meta, key=lambda k: vm_meta[k]["name"].lower()):
@@ -989,25 +1175,59 @@ def collect_vcenter(cfg, server, now):
             c_avg, _, c_max, _ = summarize_kb(series.get("mem.consumed.average", []))
             _, _, b_max, _ = summarize_kb(series.get("mem.vmmemctl.average", []))
             _, _, s_max, _ = summarize_kb(series.get("mem.swapped.average", []))
-            vm_rows.append({
-                "Timestamp": iso(now), "WindowStart": iso(start), "VCenter": server, "Cluster": v["cluster"],
-                "VMHost": v["host"], "VM": v["name"], "VMId": mid, "AssignedMB": v["assigned"],
-                "ReservationMB": v["reservation"], "LatencySensitivity": v["latency"], "Samples": samples,
-                "ActiveAvgMB": a_avg, "ActiveP95MB": a_p95, "ActiveMaxMB": a_max, "ConsumedAvgMB": c_avg,
-                "ConsumedMaxMB": c_max, "BalloonMaxMB": b_max, "SwappedMaxMB": s_max,
-            })
+            vm_rows.append(
+                {
+                    "Timestamp": iso(now),
+                    "WindowStart": iso(start),
+                    "VCenter": server,
+                    "Cluster": v["cluster"],
+                    "VMHost": v["host"],
+                    "VM": v["name"],
+                    "VMId": mid,
+                    "AssignedMB": v["assigned"],
+                    "ReservationMB": v["reservation"],
+                    "LatencySensitivity": v["latency"],
+                    "Samples": samples,
+                    "ActiveAvgMB": a_avg,
+                    "ActiveP95MB": a_p95,
+                    "ActiveMaxMB": a_max,
+                    "ConsumedAvgMB": c_avg,
+                    "ConsumedMaxMB": c_max,
+                    "BalloonMaxMB": b_max,
+                    "SwappedMaxMB": s_max,
+                }
+            )
 
         partial = bool(host_failed or vm_failed or hosts_without)
-        run.update({
-            "Status": "partial" if partial else "ok", "Hosts": len(host_meta), "HostsConnected": len(live_hosts),
-            "VMsTotal": counts["total"], "VMsOn": counts["on"], "VMsOff": counts["off"], "VMsSuspended": counts["suspended"],
-            "Templates": counts["templates"], "VMsExcluded": counts["excluded"], "VMsWithoutStats": vms_without,
-            "HostsWithoutStats": hosts_without,
-            "Message": ("perf query failed for %d hosts, %d VMs" % (len(host_failed), len(vm_failed))) if partial else "",
-        })
+        run.update(
+            {
+                "Status": "partial" if partial else "ok",
+                "Hosts": len(host_meta),
+                "HostsConnected": len(live_hosts),
+                "VMsTotal": counts["total"],
+                "VMsOn": counts["on"],
+                "VMsOff": counts["off"],
+                "VMsSuspended": counts["suspended"],
+                "Templates": counts["templates"],
+                "VMsExcluded": counts["excluded"],
+                "VMsWithoutStats": vms_without,
+                "HostsWithoutStats": hosts_without,
+                "Message": ("perf query failed for %d hosts, %d VMs" % (len(host_failed), len(vm_failed)))
+                if partial
+                else "",
+            }
+        )
         run["TierCounters"] = ";".join(tier_counters)
-        LOG.info("%s: %d hosts (%d connected), %d VMs (%d powered on, %d with stats), %d templates",
-                 server, len(host_meta), len(live_hosts), counts["total"], counts["on"], len(vm_rows), counts["templates"])
+        LOG.info(
+            "%s: %d hosts (%d connected), %d VMs (%d powered on, %d with stats), %d templates",
+            server,
+            len(host_meta),
+            len(live_hosts),
+            counts["total"],
+            counts["on"],
+            len(vm_rows),
+            counts["templates"],
+        )
     except Exception as exc:
         LOG.error("%s: collection failed: %s", server, exc)
         LOG.debug("details", exc_info=True)
@@ -1051,6 +1271,7 @@ def cmd_collect(cfg, args):
 # report
 # ----------------------------------------------------------------------------
 
+
 def load_rows(data_dir, kind, cutoff_ts):
     cutoff_month = cutoff_ts.strftime("%Y-%m")
     rows = []
@@ -1084,11 +1305,19 @@ def build_report_data(cfg, now, days, builder):
         if h is None:
             h = hosts[key] = {"key": key, "vc": r["VCenter"], "buckets": {}, "order": []}
         # latest metadata wins
-        h.update({"name": r["VMHost"], "cluster": r["Cluster"], "tiering": r.get("TieringType") or "",
-                  "dramMB": as_int(r.get("DramMB")) or as_int(r.get("PhysicalMB")) or 0,
-                  "nvmeMB": as_int(r.get("NvmeTierMB")) or 0, "physMB": as_int(r.get("PhysicalMB")) or 0,
-                  "cores": as_int(r.get("CpuCores")), "threads": as_int(r.get("CpuThreads")),
-                  "mhz": as_int(r.get("CpuMhz"))})
+        h.update(
+            {
+                "name": r["VMHost"],
+                "cluster": r["Cluster"],
+                "tiering": r.get("TieringType") or "",
+                "dramMB": as_int(r.get("DramMB")) or as_int(r.get("PhysicalMB")) or 0,
+                "nvmeMB": as_int(r.get("NvmeTierMB")) or 0,
+                "physMB": as_int(r.get("PhysicalMB")) or 0,
+                "cores": as_int(r.get("CpuCores")),
+                "threads": as_int(r.get("CpuThreads")),
+                "mhz": as_int(r.get("CpuMhz")),
+            }
+        )
         avg = as_int(r.get("ActiveAvgMB"))
         if avg is None:
             continue
@@ -1096,11 +1325,29 @@ def build_report_data(cfg, now, days, builder):
         b = r["_ts"] // bucket * bucket
         acc = h["buckets"].get(b)
         if acc is None:
-            acc = h["buckets"][b] = {"w": 0, "avg": 0.0, "cons": 0.0, "cons_w": 0, "cons_max": 0, "cons_max_n": 0,
-                                     "vms": 0, "assigned": 0, "p95": 0, "max": 0, "balloon": 0, "swap": 0,
-                                     "dram": 0, "nvme": 0,
-                                     "cpu": 0.0, "cpu_w": 0, "cpu_p95": 0.0, "cpu_max": 0.0,
-                                     "t_dram": 0.0, "t_nvme": 0.0, "t_w": 0}
+            acc = h["buckets"][b] = {
+                "w": 0,
+                "avg": 0.0,
+                "cons": 0.0,
+                "cons_w": 0,
+                "cons_max": 0,
+                "cons_max_n": 0,
+                "vms": 0,
+                "assigned": 0,
+                "p95": 0,
+                "max": 0,
+                "balloon": 0,
+                "swap": 0,
+                "dram": 0,
+                "nvme": 0,
+                "cpu": 0.0,
+                "cpu_w": 0,
+                "cpu_p95": 0.0,
+                "cpu_max": 0.0,
+                "t_dram": 0.0,
+                "t_nvme": 0.0,
+                "t_w": 0,
+            }
             h["order"].append(b)
         acc["w"] += samples
         acc["avg"] += avg * samples
@@ -1139,18 +1386,43 @@ def build_report_data(cfg, now, days, builder):
         series = []
         for b in sorted(h["buckets"]):
             a = h["buckets"][b]
-            series.append([b, a["vms"], a["assigned"], round_half_up(a["avg"] / a["w"]), a["p95"], a["max"],
-                           round_half_up(a["cons"] / a["cons_w"]) if a["cons_w"] else None,
-                           a["balloon"], a["swap"], a["dram"],
-                           a["cons_max"] if a["cons_max_n"] else None, a["nvme"],
-                           round1(a["cpu"] / a["cpu_w"]) if a["cpu_w"] else None,
-                           round1(a["cpu_p95"]) if a["cpu_w"] else None,
-                           round1(a["cpu_max"]) if a["cpu_w"] else None,
-                           round_half_up(a["t_dram"] / a["t_w"]) if a["t_w"] else None,
-                           round_half_up(a["t_nvme"] / a["t_w"]) if a["t_w"] else None])
-        host_list.append({"key": key, "vc": h["vc"], "name": h["name"], "cluster": h["cluster"], "tiering": h["tiering"],
-                          "dramMB": h["dramMB"], "nvmeMB": h["nvmeMB"], "physMB": h["physMB"],
-                          "cores": h.get("cores"), "threads": h.get("threads"), "mhz": h.get("mhz"), "s": series})
+            series.append(
+                [
+                    b,
+                    a["vms"],
+                    a["assigned"],
+                    round_half_up(a["avg"] / a["w"]),
+                    a["p95"],
+                    a["max"],
+                    round_half_up(a["cons"] / a["cons_w"]) if a["cons_w"] else None,
+                    a["balloon"],
+                    a["swap"],
+                    a["dram"],
+                    a["cons_max"] if a["cons_max_n"] else None,
+                    a["nvme"],
+                    round1(a["cpu"] / a["cpu_w"]) if a["cpu_w"] else None,
+                    round1(a["cpu_p95"]) if a["cpu_w"] else None,
+                    round1(a["cpu_max"]) if a["cpu_w"] else None,
+                    round_half_up(a["t_dram"] / a["t_w"]) if a["t_w"] else None,
+                    round_half_up(a["t_nvme"] / a["t_w"]) if a["t_w"] else None,
+                ]
+            )
+        host_list.append(
+            {
+                "key": key,
+                "vc": h["vc"],
+                "name": h["name"],
+                "cluster": h["cluster"],
+                "tiering": h["tiering"],
+                "dramMB": h["dramMB"],
+                "nvmeMB": h["nvmeMB"],
+                "physMB": h["physMB"],
+                "cores": h.get("cores"),
+                "threads": h.get("threads"),
+                "mhz": h.get("mhz"),
+                "s": series,
+            }
+        )
 
     # VMs -----------------------------------------------------------------
     day0 = cutoff_ts // 86400 * 86400
@@ -1165,17 +1437,36 @@ def build_report_data(cfg, now, days, builder):
         v = vms.get(key)
         if v is None:
             v = vms[key] = {"days": {}}
-        v.update({"vc": r["VCenter"], "name": r["VM"], "cluster": r["Cluster"], "host": r["VMHost"],
-                  "assignedMB": assigned, "reservationMB": as_int(r.get("ReservationMB")),
-                  "latency": r.get("LatencySensitivity") or "", "lastTs": r["_ts"]})
+        v.update(
+            {
+                "vc": r["VCenter"],
+                "name": r["VM"],
+                "cluster": r["Cluster"],
+                "host": r["VMHost"],
+                "assignedMB": assigned,
+                "reservationMB": as_int(r.get("ReservationMB")),
+                "latency": r.get("LatencySensitivity") or "",
+                "lastTs": r["_ts"],
+            }
+        )
         di = (r["_ts"] // 86400 * 86400 - day0) // 86400
         if di < 0 or di >= ndays:
             continue
         samples = max(1, as_int(r.get("Samples")) or 1)
         d = v["days"].get(di)
         if d is None:
-            d = v["days"][di] = {"minutes": 0.0, "num": 0.0, "den": 0.0, "p95": [], "max": 0.0, "balloon": 0, "swap": 0,
-                                 "cnum": 0.0, "cden": 0.0, "cmax": None}
+            d = v["days"][di] = {
+                "minutes": 0.0,
+                "num": 0.0,
+                "den": 0.0,
+                "p95": [],
+                "max": 0.0,
+                "balloon": 0,
+                "swap": 0,
+                "cnum": 0.0,
+                "cden": 0.0,
+                "cmax": None,
+            }
         # Minutes covered, derived from the 20-second samples: correct for any collection
         # interval, where counting rows silently quadrupled the weight at 15-minute runs.
         d["minutes"] += samples * REALTIME_INTERVAL / 60.0
@@ -1199,47 +1490,101 @@ def build_report_data(cfg, now, days, builder):
         v = vms[key]
         daily = [None] * ndays
         for di, d in v["days"].items():
-            daily[di] = [round1(d["minutes"]), round1(d["num"] * 100.0 / d["den"]), round1(p95(d["p95"])), round1(d["max"]),
-                         d["balloon"], d["swap"],
-                         round1(d["cnum"] * 100.0 / d["cden"]) if d["cden"] else None,
-                         round1(d["cmax"]) if d["cmax"] is not None else None]
-        vm_list.append({"id": key, "vc": v["vc"], "name": v["name"], "cluster": v["cluster"], "host": v["host"],
-                        "assignedMB": v["assignedMB"], "reservationMB": v["reservationMB"], "latency": v["latency"],
-                        "lastTs": v["lastTs"], "day0": day0, "d": daily})
+            daily[di] = [
+                round1(d["minutes"]),
+                round1(d["num"] * 100.0 / d["den"]),
+                round1(p95(d["p95"])),
+                round1(d["max"]),
+                d["balloon"],
+                d["swap"],
+                round1(d["cnum"] * 100.0 / d["cden"]) if d["cden"] else None,
+                round1(d["cmax"]) if d["cmax"] is not None else None,
+            ]
+        vm_list.append(
+            {
+                "id": key,
+                "vc": v["vc"],
+                "name": v["name"],
+                "cluster": v["cluster"],
+                "host": v["host"],
+                "assignedMB": v["assignedMB"],
+                "reservationMB": v["reservationMB"],
+                "latency": v["latency"],
+                "lastTs": v["lastTs"],
+                "day0": day0,
+                "d": daily,
+            }
+        )
 
     # runs ----------------------------------------------------------------
     runs = []
     for r in load_rows(cfg.data_dir, "run", cutoff):
-        runs.append([r["_ts"], r["VCenter"], r.get("Status") or "", as_int(r.get("Hosts")), as_int(r.get("HostsConnected")),
-                     as_int(r.get("VMsTotal")), as_int(r.get("VMsOn")), as_int(r.get("Templates")), as_int(r.get("DurationSec")),
-                     r.get("Message") or ""])
+        runs.append(
+            [
+                r["_ts"],
+                r["VCenter"],
+                r.get("Status") or "",
+                as_int(r.get("Hosts")),
+                as_int(r.get("HostsConnected")),
+                as_int(r.get("VMsTotal")),
+                as_int(r.get("VMsOn")),
+                as_int(r.get("Templates")),
+                as_int(r.get("DurationSec")),
+                r.get("Message") or "",
+            ]
+        )
 
     vcenters = sorted(set([h["vc"] for h in host_list] + [v["vc"] for v in vm_list] + [r[1] for r in runs]))
     return {
         "schema": 4,
-        "meta": {"title": cfg.title, "support": cfg.support_contact, "generatedUtc": iso(now), "fromUtc": iso(cutoff),
-                 "toUtc": iso(now), "days": days, "lang": cfg.language, "candidatePct": json_num(cfg.candidate_pct),
-                 "thresholdPct": json_num(cfg.threshold_pct), "tierRatio": json_num(cfg.tier_ratio),
-                 "coldPct": json_num(cfg.cold_pct), "hotPct": json_num(cfg.hot_pct), "ramBoundPct": json_num(cfg.ram_bound_pct),
-                 "cpuIdlePct": json_num(cfg.cpu_idle_pct), "bucketHours": bucket_hours,
-                 "intervalMinutes": cfg.interval_minutes, "vcenters": vcenters, "builder": builder,
-                 "failover": {"stretched": cfg.stretched_cluster, "stretchedClusters": cfg.stretched_clusters}},
-        "runs": runs, "hosts": host_list, "vms": vm_list,
+        "meta": {
+            "title": cfg.title,
+            "support": cfg.support_contact,
+            "generatedUtc": iso(now),
+            "fromUtc": iso(cutoff),
+            "toUtc": iso(now),
+            "days": days,
+            "lang": cfg.language,
+            "candidatePct": json_num(cfg.candidate_pct),
+            "thresholdPct": json_num(cfg.threshold_pct),
+            "tierRatio": json_num(cfg.tier_ratio),
+            "coldPct": json_num(cfg.cold_pct),
+            "hotPct": json_num(cfg.hot_pct),
+            "ramBoundPct": json_num(cfg.ram_bound_pct),
+            "cpuIdlePct": json_num(cfg.cpu_idle_pct),
+            "bucketHours": bucket_hours,
+            "intervalMinutes": cfg.interval_minutes,
+            "vcenters": vcenters,
+            "builder": builder,
+            "failover": {"stretched": cfg.stretched_cluster, "stretchedClusters": cfg.stretched_clusters},
+        },
+        "runs": runs,
+        "hosts": host_list,
+        "vms": vm_list,
     }
 
 
 def script_safe_json(data):
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    return (text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-            .replace(u"\u2028", "\\u2028").replace(u"\u2029", "\\u2029"))
+    return (
+        text.replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def find_template(cfg):
     here = os.path.dirname(os.path.abspath(__file__))
-    candidates = [cfg.template] if cfg.template else [
-        os.path.join(here, "memtier-report.template.html"),
-        os.path.join(here, "..", "template", "memtier-report.template.html"),
-    ]
+    candidates = (
+        [cfg.template]
+        if cfg.template
+        else [
+            os.path.join(here, "memtier-report.template.html"),
+            os.path.join(here, "..", "template", "memtier-report.template.html"),
+        ]
+    )
     for path in candidates:
         if path and os.path.isfile(path):
             return path
@@ -1252,14 +1597,27 @@ def cmd_report(cfg, args):
         cfg.stretched_cluster = True
     if args.stretched_clusters:
         cfg.stretched_clusters = [c.strip() for c in args.stretched_clusters.split(",") if c.strip()]
-    for name in ("threshold_pct", "candidate_pct", "tier_ratio", "ram_bound_pct", "cpu_idle_pct",
-                 "cold_pct", "hot_pct", "language", "title", "support_contact", "template"):
+    for name in (
+        "threshold_pct",
+        "candidate_pct",
+        "tier_ratio",
+        "ram_bound_pct",
+        "cpu_idle_pct",
+        "cold_pct",
+        "hot_pct",
+        "language",
+        "title",
+        "support_contact",
+        "template",
+    ):
         value = getattr(args, name, None)
         if value is None:
             continue
         if name in RANGES and not RANGES[name][0] <= value <= RANGES[name][1]:
-            raise MemTierError("--%s must be between %s and %s, got %s"
-                               % (name.replace("_", "-"), RANGES[name][0], RANGES[name][1], value))
+            raise MemTierError(
+                "--%s must be between %s and %s, got %s"
+                % (name.replace("_", "-"), RANGES[name][0], RANGES[name][1], value)
+            )
         setattr(cfg, name, value)
     write_report(cfg, days, args.output)
     return 0
@@ -1282,13 +1640,20 @@ def write_report(cfg, days, output=None):
     with io.open(tmp, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(html)
     os.replace(tmp, target)
-    LOG.info("report written: %s (%d hosts, %d VMs, %d runs, %.1f MB)", target, len(data["hosts"]), len(data["vms"]),
-             len(data["runs"]), len(html.encode("utf-8")) / 1048576.0)
+    LOG.info(
+        "report written: %s (%d hosts, %d VMs, %d runs, %.1f MB)",
+        target,
+        len(data["hosts"]),
+        len(data["vms"]),
+        len(data["runs"]),
+        len(html.encode("utf-8")) / 1048576.0,
+    )
 
 
 # ----------------------------------------------------------------------------
 # setup
 # ----------------------------------------------------------------------------
+
 
 def prompt(text, default=""):
     answer = input("%s%s: " % (text, " [%s]" % default if default else "")).strip()
@@ -1313,9 +1678,16 @@ def cmd_setup(args):
             print("  not one of 60/30/15 - using 60")
             interval = "60"
         ensure_dir(base)
-        text = DEFAULT_CONFIG.format(servers=servers, username=username, password=password.replace("\n", ""),
-                                     verify_tls=verify, interval_minutes=int(interval), data_dir=os.path.join(base, "data"),
-                                     log_dir=os.path.join(base, "logs"), report_dir=os.path.join(base, "reports"))
+        text = DEFAULT_CONFIG.format(
+            servers=servers,
+            username=username,
+            password=password.replace("\n", ""),
+            verify_tls=verify,
+            interval_minutes=int(interval),
+            data_dir=os.path.join(base, "data"),
+            log_dir=os.path.join(base, "logs"),
+            report_dir=os.path.join(base, "reports"),
+        )
         old_umask = os.umask(0o077)
         try:
             with io.open(path, "w", encoding="utf-8") as handle:
@@ -1327,7 +1699,9 @@ def cmd_setup(args):
     cfg = Config(path)
     ok = True
     for server in cfg.servers:
-        client = ViJsonClient(server, cfg.username, cfg.password, cfg.verify_tls, cfg.ca_file, cfg.api_release, cfg.timeout)
+        client = ViJsonClient(
+            server, cfg.username, cfg.password, cfg.verify_tls, cfg.ca_file, cfg.api_release, cfg.timeout
+        )
         try:
             client.login()
             about = client.content.get("about", {})
@@ -1343,12 +1717,15 @@ def cmd_setup(args):
     # The schedule has to match [collector] interval_minutes, otherwise consecutive windows
     # overlap (double counting) or leave gaps the hosts have already discarded.
     minute = "5" if cfg.interval_minutes >= 60 else "5-59/%d" % cfg.interval_minutes
-    cron = ("# VMware memory tiering collector - installed by memtier.py setup\n"
-            "SHELL=/bin/bash\n"
-            '%(min)s * * * * root "%(py)s" "%(script)s" collect --config "%(cfg)s" --quiet\n') % {
-        "min": minute, "py": python, "script": script, "cfg": path}
-    print("\nCron entry (collect every %d min from :05, the report is rebuilt after every run):\n\n%s"
-          % (cfg.interval_minutes, cron))
+    cron = (
+        "# VMware memory tiering collector - installed by memtier.py setup\n"
+        "SHELL=/bin/bash\n"
+        '%(min)s * * * * root "%(py)s" "%(script)s" collect --config "%(cfg)s" --quiet\n'
+    ) % {"min": minute, "py": python, "script": script, "cfg": path}
+    print(
+        "\nCron entry (collect every %d min from :05, the report is rebuilt after every run):\n\n%s"
+        % (cfg.interval_minutes, cron)
+    )
     if args.install_cron:
         if not ok:
             print("Not installing the cron job because the connection test failed.")
@@ -1365,43 +1742,79 @@ def cmd_setup(args):
 # main
 # ----------------------------------------------------------------------------
 
+
 def main(argv=None):
     here = os.path.dirname(os.path.abspath(__file__))
+
     def common_options(target, suppress):
         default = (lambda value: argparse.SUPPRESS) if suppress else (lambda value: value)
-        target.add_argument("--config", default=default(os.path.join(here, "memtier.ini")),
-                            help="config file (default: memtier.ini next to the script)")
+        target.add_argument(
+            "--config",
+            default=default(os.path.join(here, "memtier.ini")),
+            help="config file (default: memtier.ini next to the script)",
+        )
         target.add_argument("--verbose", action="store_true", default=default(False), help="debug logging")
-        target.add_argument("--quiet", action="store_true", default=default(False), help="log to the log file only (for cron)")
+        target.add_argument(
+            "--quiet", action="store_true", default=default(False), help="log to the log file only (for cron)"
+        )
 
     parser = argparse.ArgumentParser(description="VMware memory tiering collector and report (v%s)" % VERSION)
     common_options(parser, False)
     common = argparse.ArgumentParser(add_help=False)
     common_options(common, True)  # also accepted after the command, e.g. "collect --config x.ini"
     sub = parser.add_subparsers(dest="command")
-    col = sub.add_parser("collect", parents=[common],
-                         help="collect the last window of real-time memory statistics and rebuild the report")
+    col = sub.add_parser(
+        "collect",
+        parents=[common],
+        help="collect the last window of real-time memory statistics and rebuild the report",
+    )
     col.add_argument("--no-report", action="store_true", help="collect only, do not rebuild the report")
     rep = sub.add_parser("report", parents=[common], help="build the HTML trend report")
     rep.add_argument("--days", type=int, help="days of history to include (default from config)")
     rep.add_argument("--output", help="write to this file instead of the report directory")
-    rep.add_argument("--stretched-cluster", action="store_true",
-                     help="all clusters are stretched: capacity after a failure is one site (50%%) instead of N+1")
-    rep.add_argument("--stretched-clusters", "--stretched-cluster-name", metavar="NAMES", dest="stretched_clusters",
-                     help="comma-separated names of the stretched clusters")
-    rep.add_argument("--threshold-pct", type=float, help="feasibility guidance: active memory, %% of DRAM (default from config)")
-    rep.add_argument("--candidate-pct", type=float,
-                     help="decision metric: a cluster counts as a tiering candidate at or below this %% of active over consumed memory")
-    rep.add_argument("--tier-ratio", type=float, help="NVMe tier size relative to DRAM used for sizing (default 1.0 = 1:1)")
+    rep.add_argument(
+        "--stretched-cluster",
+        action="store_true",
+        help="all clusters are stretched: capacity after a failure is one site (50%%) instead of N+1",
+    )
+    rep.add_argument(
+        "--stretched-clusters",
+        "--stretched-cluster-name",
+        metavar="NAMES",
+        dest="stretched_clusters",
+        help="comma-separated names of the stretched clusters",
+    )
+    rep.add_argument(
+        "--threshold-pct", type=float, help="feasibility guidance: active memory, %% of DRAM (default from config)"
+    )
+    rep.add_argument(
+        "--candidate-pct",
+        type=float,
+        help=(
+            "decision metric: a cluster counts as a tiering candidate at or below "
+            "this %% of active over consumed memory"
+        ),
+    )
+    rep.add_argument(
+        "--tier-ratio", type=float, help="NVMe tier size relative to DRAM used for sizing (default 1.0 = 1:1)"
+    )
     rep.add_argument("--ram-bound-pct", type=float, help="a host is memory bound at or above this %% of DRAM consumed")
     rep.add_argument("--cpu-idle-pct", type=float, help="...and CPU idle at or below this %% CPU usage")
-    rep.add_argument("--language", choices=sorted(LANGUAGES), help="report language (readers can switch it in the report)")
-    rep.add_argument("--cold-pct", type=float, help="per-VM cold threshold, %% of configured memory (default from config)")
-    rep.add_argument("--hot-pct", type=float, help="per-VM hot threshold, %% of configured memory (default from config)")
+    rep.add_argument(
+        "--language", choices=sorted(LANGUAGES), help="report language (readers can switch it in the report)"
+    )
+    rep.add_argument(
+        "--cold-pct", type=float, help="per-VM cold threshold, %% of configured memory (default from config)"
+    )
+    rep.add_argument(
+        "--hot-pct", type=float, help="per-VM hot threshold, %% of configured memory (default from config)"
+    )
     rep.add_argument("--title", help="report title")
     rep.add_argument("--support-contact", help="support contact shown in the header")
     rep.add_argument("--template", help="path to memtier-report.template.html")
-    st = sub.add_parser("setup", parents=[common], help="create the config, test the connection, print/install the cron job")
+    st = sub.add_parser(
+        "setup", parents=[common], help="create the config, test the connection, print/install the cron job"
+    )
     st.add_argument("--force", action="store_true", help="overwrite an existing config")
     st.add_argument("--install-cron", action="store_true", help="write /etc/cron.d/memtier")
     args = parser.parse_args(argv)
@@ -1410,7 +1823,9 @@ def main(argv=None):
         return 1
 
     if args.command == "setup":
-        logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
+        logging.basicConfig(
+            level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s"
+        )
         try:
             return cmd_setup(args)
         except (MemTierError, KeyboardInterrupt) as exc:
@@ -1425,7 +1840,9 @@ def main(argv=None):
     setup_logging(cfg.log_dir, args.command, args.verbose)
     if args.quiet and cfg.log_dir:
         for handler in list(LOG.handlers):
-            if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.handlers.RotatingFileHandler):
+            if isinstance(handler, logging.StreamHandler) and not isinstance(
+                handler, logging.handlers.RotatingFileHandler
+            ):
                 LOG.removeHandler(handler)
     try:
         if args.command == "collect":

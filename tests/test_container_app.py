@@ -1,6 +1,6 @@
 """Tests for the container edition (container/memtier_app.py). Standard library only:
 
-    python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests
 """
 
 import base64
@@ -19,6 +19,9 @@ from http.server import ThreadingHTTPServer
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "container"))
 import memtier_app as app_mod  # noqa: E402
+
+# isort: split
+# memtier_app puts python/ on sys.path, so memtier can only be imported after it.
 import memtier as mt  # noqa: E402
 
 
@@ -36,9 +39,17 @@ class SettingsTest(unittest.TestCase):
         return path
 
     def test_home_assistant_options(self):
-        path = self.options({"servers": ["vc1.example.com", "vc2.example.com"], "username": "ro@vsphere.local",
-                             "password": "secret", "verify_tls": False, "report_days": 45,
-                             "stretched_clusters": ["Metro, Site A"], "support_contact": ""})
+        path = self.options(
+            {
+                "servers": ["vc1.example.com", "vc2.example.com"],
+                "username": "ro@vsphere.local",
+                "password": "secret",
+                "verify_tls": False,
+                "report_days": 45,
+                "stretched_clusters": ["Metro, Site A"],
+                "support_contact": "",
+            }
+        )
         s = app_mod.load_settings(environ={}, options_file=path)
         self.assertTrue(s.home_assistant)
         self.assertEqual(s.data_dir, self.tmp)
@@ -59,7 +70,9 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(cfg.verify_tls)
 
     def test_environment_defaults(self):
-        s = app_mod.load_settings(environ={"MEMTIER_DATA_DIR": self.tmp}, options_file=os.path.join(self.tmp, "none.json"))
+        s = app_mod.load_settings(
+            environ={"MEMTIER_DATA_DIR": self.tmp}, options_file=os.path.join(self.tmp, "none.json")
+        )
         self.assertEqual(s.source, "environment")
         self.assertFalse(s.configured)
         self.assertEqual(s.missing(), ["servers", "username", "password"])
@@ -68,9 +81,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(s.port, 8080)
 
     def test_environment_values_and_errors(self):
-        env = {"MEMTIER_DATA_DIR": self.tmp, "MEMTIER_SERVERS": "vc1, vc2,", "MEMTIER_USERNAME": "u",
-               "MEMTIER_PASSWORD_FILE": self.options({}), "MEMTIER_THRESHOLD_PCT": "abc",
-               "MEMTIER_EXCLUDE_VM_PATTERN": "([", "MEMTIER_LANGUAGE": "fr", "MEMTIER_VERIFY_TLS": "maybe"}
+        env = {
+            "MEMTIER_DATA_DIR": self.tmp,
+            "MEMTIER_SERVERS": "vc1, vc2,",
+            "MEMTIER_USERNAME": "u",
+            "MEMTIER_PASSWORD_FILE": self.options({}),
+            "MEMTIER_THRESHOLD_PCT": "abc",
+            "MEMTIER_EXCLUDE_VM_PATTERN": "([",
+            "MEMTIER_LANGUAGE": "fr",
+            "MEMTIER_VERIFY_TLS": "maybe",
+        }
         s = app_mod.load_settings(environ=env, options_file=os.path.join(self.tmp, "none.json"))
         self.assertEqual(s.servers, ["vc1", "vc2"])
         self.assertEqual(s.password, "{}")
@@ -89,9 +109,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(app_mod.window_minutes(None, 1000, 15), 15)
 
     def test_interval(self):
-        env = {"MEMTIER_DATA_DIR": self.tmp, "MEMTIER_SERVERS": "vc", "MEMTIER_USERNAME": "u",
-               "MEMTIER_PASSWORD": "p", "MEMTIER_INTERVAL_MINUTES": "15", "MEMTIER_CANDIDATE_PCT": "35",
-               "MEMTIER_TIER_RATIO": "1.5", "MEMTIER_LANGUAGE": "de"}
+        env = {
+            "MEMTIER_DATA_DIR": self.tmp,
+            "MEMTIER_SERVERS": "vc",
+            "MEMTIER_USERNAME": "u",
+            "MEMTIER_PASSWORD": "p",
+            "MEMTIER_INTERVAL_MINUTES": "15",
+            "MEMTIER_CANDIDATE_PCT": "35",
+            "MEMTIER_TIER_RATIO": "1.5",
+            "MEMTIER_LANGUAGE": "de",
+        }
         none = os.path.join(self.tmp, "none.json")
         s = app_mod.load_settings(environ=env, options_file=none)
         self.assertEqual(s.errors, [])
@@ -113,8 +140,16 @@ class MockDataTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp()
-        subprocess.check_call([sys.executable, os.path.join(ROOT, "examples", "generate-mock-data.py"),
-                               os.path.join(cls.tmp, "data"), "--days", "3"], stdout=subprocess.DEVNULL)
+        subprocess.check_call(
+            [
+                sys.executable,
+                os.path.join(ROOT, "examples", "generate-mock-data.py"),
+                os.path.join(cls.tmp, "data"),
+                "--days",
+                "3",
+            ],
+            stdout=subprocess.DEVNULL,
+        )
         env = {"MEMTIER_DATA_DIR": cls.tmp, "MEMTIER_UI_PASSWORD": "pw"}
         cls.settings = app_mod.load_settings(environ=env, options_file=os.path.join(cls.tmp, "none.json"))
         cls.app = app_mod.App(cls.settings)
@@ -190,8 +225,13 @@ class CollectTest(unittest.TestCase):
     def test_failed_run_is_recorded(self):
         tmp = tempfile.mkdtemp()
         try:
-            env = {"MEMTIER_DATA_DIR": tmp, "MEMTIER_SERVERS": "127.0.0.1:9", "MEMTIER_USERNAME": "u",
-                   "MEMTIER_PASSWORD": "p", "MEMTIER_TIMEOUT_SECONDS": "5"}
+            env = {
+                "MEMTIER_DATA_DIR": tmp,
+                "MEMTIER_SERVERS": "127.0.0.1:9",
+                "MEMTIER_USERNAME": "u",
+                "MEMTIER_PASSWORD": "p",
+                "MEMTIER_TIMEOUT_SECONDS": "5",
+            }
             settings = app_mod.load_settings(environ=env, options_file=os.path.join(tmp, "none.json"))
             app = app_mod.App(settings)
             started, reason = app.try_start("manual")
@@ -217,10 +257,17 @@ class EntityTest(unittest.TestCase):
         states = dict((e, (s, a)) for e, s, a in pub.states("unconfigured", None))
         self.assertEqual(states["sensor.memtier_status"][0], "unconfigured")
         self.assertEqual(states["sensor.memtier_last_collection"][1]["device_class"], "timestamp")
-        latest = {"timestamp": "2026-09-15T10:05:00Z", "hosts": 3, "hostsConnected": 2, "vmsOn": 7, "thresholdPct": 50,
-                  "activeOverConsumedPct": 28.0, "coldInDramMB": 4096,
-                  "peak": {"pct": 41.5, "host": "esx1", "cluster": "C", "vcenter": "vc"},
-                  "vcenters": [{"vcenter": "vc", "message": "perf query failed"}]}
+        latest = {
+            "timestamp": "2026-09-15T10:05:00Z",
+            "hosts": 3,
+            "hostsConnected": 2,
+            "vmsOn": 7,
+            "thresholdPct": 50,
+            "activeOverConsumedPct": 28.0,
+            "coldInDramMB": 4096,
+            "peak": {"pct": 41.5, "host": "esx1", "cluster": "C", "vcenter": "vc"},
+            "vcenters": [{"vcenter": "vc", "message": "perf query failed"}],
+        }
         states = dict((e, (s, a)) for e, s, a in pub.states("partial", latest))
         self.assertEqual(states["sensor.memtier_hosts"][0], 2)
         self.assertEqual(states["sensor.memtier_peak_host_active"][0], 41.5)
@@ -230,8 +277,14 @@ class EntityTest(unittest.TestCase):
 
     def test_zero_is_a_reading_not_unknown(self):
         pub = app_mod.EntityPublisher("token", "memtier")
-        latest = {"timestamp": "2026-09-15T10:05:00Z", "hostsConnected": 0, "vmsOn": 0,
-                  "activeOverConsumedPct": 0.0, "coldInDramMB": 0, "vcenters": []}
+        latest = {
+            "timestamp": "2026-09-15T10:05:00Z",
+            "hostsConnected": 0,
+            "vmsOn": 0,
+            "activeOverConsumedPct": 0.0,
+            "coldInDramMB": 0,
+            "vcenters": [],
+        }
         states = dict((e, s) for e, s, a in pub.states("ok", latest))
         self.assertEqual(states["sensor.memtier_cold_in_dram"], 0)
         self.assertEqual(states["sensor.memtier_active_of_consumed"], 0.0)
