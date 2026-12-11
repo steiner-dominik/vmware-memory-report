@@ -23,3 +23,7 @@ __pycache__/
 .claude/
 .vscode/
 .idea/
+
+.env.*
+!.env.example
+secrets/
