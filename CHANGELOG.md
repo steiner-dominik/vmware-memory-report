@@ -6,6 +6,10 @@ attached to every release.
 
 ## Unreleased
 
+- Code style: ruff lint and format for all Python code. The standalone scripts keep
+  their old-Python compatibility (CI builds the mock report with Python 3.8); the
+  generated report is byte-identical to before.
+
 - **Versioning switches to CalVer `YYYY.M.N`**; releases are cut with **Actions →
   Release → Run workflow**. Release notes still come from this changelog and every
   release still carries the scripts, templates and compose files.

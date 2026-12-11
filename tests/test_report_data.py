@@ -8,7 +8,6 @@ able to look up every string it asks for. Standard library only:
 
 import configparser
 import datetime as _dt
-import io
 import json
 import os
 import re
@@ -27,8 +26,9 @@ TEMPLATE = os.path.join(ROOT, "template", "memtier-report.template.html")
 
 def config(tmp, **report):
     parser = configparser.ConfigParser(interpolation=None)
-    parser.read_dict({"vcenter": {}, "collector": {"data_dir": "data"},
-                      "report": dict({"report_dir": "reports"}, **report)})
+    parser.read_dict(
+        {"vcenter": {}, "collector": {"data_dir": "data"}, "report": dict({"report_dir": "reports"}, **report)}
+    )
     return mt.Config.from_parser(parser, tmp)
 
 
@@ -44,13 +44,13 @@ class ConfigTest(unittest.TestCase):
         parser.read_dict({"collector": {"interval_minutes": "15"}})
         cfg = mt.Config.from_parser(parser, self.tmp)
         self.assertEqual(cfg.interval_minutes, 15)
-        self.assertEqual(cfg.window_minutes, 15)   # an unset window follows the schedule
+        self.assertEqual(cfg.window_minutes, 15)  # an unset window follows the schedule
 
     def test_explicit_window_wins_and_is_capped(self):
         parser = configparser.ConfigParser(interpolation=None)
         parser.read_dict({"collector": {"interval_minutes": "15", "window_minutes": "90"}})
         cfg = mt.Config.from_parser(parser, self.tmp)
-        self.assertEqual(cfg.window_minutes, 60)   # hosts keep one hour of real-time data
+        self.assertEqual(cfg.window_minutes, 60)  # hosts keep one hour of real-time data
 
     def test_unsupported_interval_falls_back(self):
         parser = configparser.ConfigParser(interpolation=None)
@@ -70,7 +70,9 @@ class ConfigTest(unittest.TestCase):
     def test_invalid_numbers_fall_back_instead_of_breaking_the_report(self):
         # threshold 0 divides by zero in the sizing; a typo must not end in a traceback
         cfg = config(self.tmp, threshold_pct="0", tier_ratio="abc", cpu_idle_pct="150", candidate_pct="35")
-        self.assertEqual((cfg.threshold_pct, cfg.tier_ratio, cfg.cpu_idle_pct, cfg.candidate_pct), (50.0, 1.0, 50.0, 35.0))
+        self.assertEqual(
+            (cfg.threshold_pct, cfg.tier_ratio, cfg.cpu_idle_pct, cfg.candidate_pct), (50.0, 1.0, 50.0, 35.0)
+        )
         parser = configparser.ConfigParser(interpolation=None)
         parser.read_dict({"collector": {"interval_minutes": "15", "window_minutes": "soon"}})
         self.assertEqual(mt.Config.from_parser(parser, self.tmp).window_minutes, 15)
@@ -95,13 +97,17 @@ class ConcurrentReportTest(unittest.TestCase):
     def test_two_writers_do_not_share_a_temporary_file(self):
         """The container can rebuild the report while a collection writes it."""
         import threading
+
         tmp = tempfile.mkdtemp()
         try:
             cfg = config(tmp)
             os.makedirs(cfg.data_dir)
             ts = mt.iso(mt.utcnow() - _dt.timedelta(hours=1))
-            mt.append_csv(os.path.join(cfg.data_dir, "run-%s.csv" % ts[:7]), mt.RUN_FIELDS,
-                          [{"Timestamp": ts, "VCenter": "vc", "Status": "ok"}])
+            mt.append_csv(
+                os.path.join(cfg.data_dir, f"run-{ts[:7]}.csv"),
+                mt.RUN_FIELDS,
+                [{"Timestamp": ts, "VCenter": "vc", "Status": "ok"}],
+            )
             errors = []
 
             def build():
@@ -110,13 +116,14 @@ class ConcurrentReportTest(unittest.TestCase):
                         mt.write_report(cfg, 30)
                 except Exception as exc:  # noqa: BLE001 - any failure is the finding
                     errors.append(exc)
+
             threads = [threading.Thread(target=build) for _ in range(6)]
             for t in threads:
                 t.start()
             for t in threads:
                 t.join()
             self.assertEqual(errors, [])
-            with io.open(os.path.join(cfg.report_dir, mt.REPORT_NAME), encoding="utf-8") as handle:
+            with open(os.path.join(cfg.report_dir, mt.REPORT_NAME), encoding="utf-8") as handle:
                 self.assertTrue(handle.read().rstrip().endswith("</html>"))
             self.assertEqual([n for n in os.listdir(cfg.report_dir) if n.endswith(".tmp")], [])
         finally:
@@ -136,22 +143,76 @@ class ReportDataTest(unittest.TestCase):
         for hour in range(4):
             ts = mt.iso(now - _dt.timedelta(hours=hour))
             start = mt.iso(now - _dt.timedelta(hours=hour + 1))
-            common = {"Timestamp": ts, "WindowStart": start, "VCenter": "vc", "Cluster": "C",
-                      "ConnectionState": "connected", "MaintenanceMode": "false", "VMsOn": 2, "Samples": 180,
-                      "BalloonMaxMB": 0, "SwapUsedMaxMB": 0}
+            common = {
+                "Timestamp": ts,
+                "WindowStart": start,
+                "VCenter": "vc",
+                "Cluster": "C",
+                "ConnectionState": "connected",
+                "MaintenanceMode": "false",
+                "VMsOn": 2,
+                "Samples": 180,
+                "BalloonMaxMB": 0,
+                "SwapUsedMaxMB": 0,
+            }
             # plain host: 100 GB DRAM, 60 GB consumed, 12 GB active
-            hosts.append(dict(common, VMHost="esx1", HostId="h1", TieringType="", PhysicalMB=102400,
-                              DramMB=102400, NvmeTierMB=0, AssignedMB=81920, ActiveAvgMB=12288,
-                              ActiveP95MB=13312, ActiveMaxMB=14336, ConsumedAvgMB=61440, ConsumedMaxMB=62464))
+            hosts.append(
+                dict(
+                    common,
+                    VMHost="esx1",
+                    HostId="h1",
+                    TieringType="",
+                    PhysicalMB=102400,
+                    DramMB=102400,
+                    NvmeTierMB=0,
+                    AssignedMB=81920,
+                    ActiveAvgMB=12288,
+                    ActiveP95MB=13312,
+                    ActiveMaxMB=14336,
+                    ConsumedAvgMB=61440,
+                    ConsumedMaxMB=62464,
+                )
+            )
             # tiered host: 50 GB DRAM + 50 GB NVMe, 80 GB consumed -> 30 GB already on NVMe
-            hosts.append(dict(common, VMHost="esx2", HostId="h2", TieringType="softwareTiering", PhysicalMB=102400,
-                              DramMB=51200, NvmeTierMB=51200, AssignedMB=92160, ActiveAvgMB=10240,
-                              ActiveP95MB=11264, ActiveMaxMB=12288, ConsumedAvgMB=81920, ConsumedMaxMB=81920))
-            vms.append({"Timestamp": ts, "WindowStart": start, "VCenter": "vc", "Cluster": "C", "VMHost": "esx1",
-                        "VM": "vm1", "VMId": "v1", "AssignedMB": 16384, "ReservationMB": 0,
-                        "LatencySensitivity": "normal", "Samples": 180, "ActiveAvgMB": 4096, "ActiveP95MB": 4608,
-                        "ActiveMaxMB": 5120, "ConsumedAvgMB": 12288, "ConsumedMaxMB": 12288,
-                        "BalloonMaxMB": 0, "SwappedMaxMB": 0})
+            hosts.append(
+                dict(
+                    common,
+                    VMHost="esx2",
+                    HostId="h2",
+                    TieringType="softwareTiering",
+                    PhysicalMB=102400,
+                    DramMB=51200,
+                    NvmeTierMB=51200,
+                    AssignedMB=92160,
+                    ActiveAvgMB=10240,
+                    ActiveP95MB=11264,
+                    ActiveMaxMB=12288,
+                    ConsumedAvgMB=81920,
+                    ConsumedMaxMB=81920,
+                )
+            )
+            vms.append(
+                {
+                    "Timestamp": ts,
+                    "WindowStart": start,
+                    "VCenter": "vc",
+                    "Cluster": "C",
+                    "VMHost": "esx1",
+                    "VM": "vm1",
+                    "VMId": "v1",
+                    "AssignedMB": 16384,
+                    "ReservationMB": 0,
+                    "LatencySensitivity": "normal",
+                    "Samples": 180,
+                    "ActiveAvgMB": 4096,
+                    "ActiveP95MB": 4608,
+                    "ActiveMaxMB": 5120,
+                    "ConsumedAvgMB": 12288,
+                    "ConsumedMaxMB": 12288,
+                    "BalloonMaxMB": 0,
+                    "SwappedMaxMB": 0,
+                }
+            )
         mt.append_csv(os.path.join(data, "host-2026-09.csv"), mt.HOST_FIELDS, hosts)
         mt.append_csv(os.path.join(data, "vm-2026-09.csv"), mt.VM_FIELDS, vms)
         cls.data = mt.build_report_data(config(cls.tmp), now, 30, "test")
@@ -163,8 +224,15 @@ class ReportDataTest(unittest.TestCase):
     def test_meta_carries_the_decision_thresholds(self):
         meta = self.data["meta"]
         self.assertEqual(self.data["schema"], 4)
-        for key in ("candidatePct", "thresholdPct", "tierRatio", "intervalMinutes", "lang",
-                    "ramBoundPct", "cpuIdlePct"):
+        for key in (
+            "candidatePct",
+            "thresholdPct",
+            "tierRatio",
+            "intervalMinutes",
+            "lang",
+            "ramBoundPct",
+            "cpuIdlePct",
+        ):
             self.assertIn(key, meta)
         self.assertEqual(meta["candidatePct"], 40)
         self.assertEqual(meta["intervalMinutes"], 60)
@@ -173,7 +241,7 @@ class ReportDataTest(unittest.TestCase):
         by_name = dict((h["name"], h) for h in self.data["hosts"])
         self.assertEqual(len(by_name["esx1"]["s"][0]), 17)
         self.assertEqual(by_name["esx1"]["s"][0][11], 0)
-        self.assertEqual(by_name["esx2"]["s"][0][11], 51200)   # per bucket, not only per host
+        self.assertEqual(by_name["esx2"]["s"][0][11], 51200)  # per bucket, not only per host
 
     def test_measured_tier_split_is_optional(self):
         """Before vSphere 9 there is no per-tier counter, so those columns stay null."""
@@ -195,17 +263,34 @@ class ReportDataTest(unittest.TestCase):
             os.makedirs(data)
             now = _dt.datetime(2026, 9, 15, 12, 5, 0)
             rows = []
-            for quarter in range(4):   # four 15-minute runs covering the same hour
+            for quarter in range(4):  # four 15-minute runs covering the same hour
                 ts = now - _dt.timedelta(minutes=15 * quarter)
-                rows.append({"Timestamp": mt.iso(ts), "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
-                             "VCenter": "vc", "Cluster": "C", "VMHost": "esx1", "VM": "vm1", "VMId": "v1",
-                             "AssignedMB": 16384, "ReservationMB": 0, "LatencySensitivity": "normal",
-                             "Samples": 45, "ActiveAvgMB": 4096, "ActiveP95MB": 4608, "ActiveMaxMB": 5120,
-                             "ConsumedAvgMB": 12288, "ConsumedMaxMB": 12288, "BalloonMaxMB": 0, "SwappedMaxMB": 0})
+                rows.append(
+                    {
+                        "Timestamp": mt.iso(ts),
+                        "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
+                        "VCenter": "vc",
+                        "Cluster": "C",
+                        "VMHost": "esx1",
+                        "VM": "vm1",
+                        "VMId": "v1",
+                        "AssignedMB": 16384,
+                        "ReservationMB": 0,
+                        "LatencySensitivity": "normal",
+                        "Samples": 45,
+                        "ActiveAvgMB": 4096,
+                        "ActiveP95MB": 4608,
+                        "ActiveMaxMB": 5120,
+                        "ConsumedAvgMB": 12288,
+                        "ConsumedMaxMB": 12288,
+                        "BalloonMaxMB": 0,
+                        "SwappedMaxMB": 0,
+                    }
+                )
             mt.append_csv(os.path.join(data, "vm-2026-09.csv"), mt.VM_FIELDS, rows)
             built = mt.build_report_data(config(tmp), now, 30, "test")
             day = [d for d in built["vms"][0]["d"] if d][0]
-            self.assertEqual(day[0], 60)   # 4 x 45 samples x 20 s = one hour
+            self.assertEqual(day[0], 60)  # 4 x 45 samples x 20 s = one hour
         finally:
             shutil.rmtree(tmp)
 
@@ -221,7 +306,7 @@ class TemplateTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with io.open(TEMPLATE, encoding="utf-8") as handle:
+        with open(TEMPLATE, encoding="utf-8") as handle:
             cls.html = handle.read()
         cls.js = re.findall(r"<script>(.*?)</script>", cls.html, re.S)[-1]
 
@@ -242,16 +327,15 @@ class TemplateTest(unittest.TestCase):
                 if depth == 0:
                     end = i
                     break
-        body = self.strip_strings(self.js[opening + 1:end])
+        body = self.strip_strings(self.js[opening + 1 : end])
         out = {}
         for lang in re.finditer(r"(?m)^    ([a-z]{2}): \{$", body):
             block = []
-            for line in body[lang.end():].split("\n"):
+            for line in body[lang.end() :].split("\n"):
                 if re.match(r"^    \}", line):
                     break
                 block.append(line)
-            out[lang.group(1)] = set(re.findall(r"(?:^|[{,]|\s)\s*([A-Za-z][A-Za-z0-9_]*):\s",
-                                                "\n".join(block), re.M))
+            out[lang.group(1)] = set(re.findall(r"(?:^|[{,]|\s)\s*([A-Za-z][A-Za-z0-9_]*):\s", "\n".join(block), re.M))
         return out
 
     def test_every_key_used_exists_in_every_language(self):
@@ -261,12 +345,12 @@ class TemplateTest(unittest.TestCase):
         self.assertIn("en", dicts)
         self.assertGreater(len(dicts), 1, "expected at least one translation besides English")
         missing = sorted(used - dicts["en"])
-        self.assertEqual(missing, [], "keys used but not defined in English: %s" % missing)
+        self.assertEqual(missing, [], f"keys used but not defined in English: {missing}")
         for lang, keys in dicts.items():
             if lang == "en":
                 continue
-            self.assertEqual(sorted(dicts["en"] - keys), [], "%s is missing keys" % lang)
-            self.assertEqual(sorted(keys - dicts["en"]), [], "%s defines unknown keys" % lang)
+            self.assertEqual(sorted(dicts["en"] - keys), [], f"{lang} is missing keys")
+            self.assertEqual(sorted(keys - dicts["en"]), [], f"{lang} defines unknown keys")
 
     def test_data_placeholder_is_present_exactly_once(self):
         self.assertEqual(self.html.count(mt.DATA_PLACEHOLDER), 1)
@@ -275,8 +359,8 @@ class TemplateTest(unittest.TestCase):
         """Nothing may be fetched at view time: the report is opened offline and from e-mail."""
         refs = re.findall(r'(?:src|href)="([^"]+)"', self.html)
         remote = [r for r in refs if re.match(r"(?:https?:)?//", r) and "dominik.st" not in r]
-        self.assertEqual(remote, [], "the report must stay self-contained: %s" % remote)
-        self.assertNotIn("<link rel=\"stylesheet\"", self.html)
+        self.assertEqual(remote, [], f"the report must stay self-contained: {remote}")
+        self.assertNotIn('<link rel="stylesheet"', self.html)
 
 
 class RenderTest(unittest.TestCase):
@@ -301,33 +385,97 @@ class RenderTest(unittest.TestCase):
         for quarter in range(8):
             ts = now - _dt.timedelta(minutes=15 * quarter)
             for n in (1, 2):
-                rows.append({
-                    "Timestamp": mt.iso(ts), "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
-                    "VCenter": "vc", "Cluster": "C", "VMHost": "esx%d" % n, "HostId": "h%d" % n,
-                    "ConnectionState": "connected", "MaintenanceMode": "false", "TieringType": "softwareTiering",
-                    "PhysicalMB": 196608, "DramMB": 98304, "NvmeTierMB": 98304, "VMsOn": 10, "AssignedMB": 90000,
-                    "Samples": 45, "ActiveAvgMB": 7700, "ActiveP95MB": 8316, "ActiveMaxMB": 9240,
-                    "ConsumedAvgMB": 76000, "ConsumedMaxMB": 77520, "BalloonMaxMB": 0, "SwapUsedMaxMB": 0,
-                    "CpuCores": 16, "CpuThreads": 32, "CpuMhz": 2600, "CpuAvgPct": 30, "CpuP95Pct": 40, "CpuMaxPct": 50})
-                rows.append({
-                    "Timestamp": mt.iso(ts), "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
-                    "VCenter": "vc", "Cluster": "D", "VMHost": "esx-d%d" % n, "HostId": "d%d" % n,
-                    "ConnectionState": "connected", "MaintenanceMode": "false", "TieringType": "noTiering",
-                    "PhysicalMB": 98304, "DramMB": 98304, "NvmeTierMB": 0, "VMsOn": 10, "AssignedMB": 90000,
-                    "Samples": 45, "ActiveAvgMB": 7000, "ActiveP95MB": 7560, "ActiveMaxMB": 8400,
-                    "ConsumedAvgMB": 69091, "ConsumedMaxMB": 70473, "BalloonMaxMB": 0, "SwapUsedMaxMB": 0,
-                    "CpuCores": 16, "CpuThreads": 32, "CpuMhz": 2600, "CpuAvgPct": 20, "CpuP95Pct": 45, "CpuMaxPct": 60})
-            runs.append({"Timestamp": mt.iso(ts), "VCenter": "vc", "Status": "ok", "Hosts": 4, "HostsConnected": 4,
-                         "VMsTotal": 44, "VMsOn": 40, "VMsOff": 4, "VMsSuspended": 0, "Templates": 2,
-                         "VMsExcluded": 0, "VMsWithoutStats": 0, "HostsWithoutStats": 0, "DurationSec": 4, "Message": ""})
+                rows.append(
+                    {
+                        "Timestamp": mt.iso(ts),
+                        "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
+                        "VCenter": "vc",
+                        "Cluster": "C",
+                        "VMHost": f"esx{n}",
+                        "HostId": f"h{n}",
+                        "ConnectionState": "connected",
+                        "MaintenanceMode": "false",
+                        "TieringType": "softwareTiering",
+                        "PhysicalMB": 196608,
+                        "DramMB": 98304,
+                        "NvmeTierMB": 98304,
+                        "VMsOn": 10,
+                        "AssignedMB": 90000,
+                        "Samples": 45,
+                        "ActiveAvgMB": 7700,
+                        "ActiveP95MB": 8316,
+                        "ActiveMaxMB": 9240,
+                        "ConsumedAvgMB": 76000,
+                        "ConsumedMaxMB": 77520,
+                        "BalloonMaxMB": 0,
+                        "SwapUsedMaxMB": 0,
+                        "CpuCores": 16,
+                        "CpuThreads": 32,
+                        "CpuMhz": 2600,
+                        "CpuAvgPct": 30,
+                        "CpuP95Pct": 40,
+                        "CpuMaxPct": 50,
+                    }
+                )
+                rows.append(
+                    {
+                        "Timestamp": mt.iso(ts),
+                        "WindowStart": mt.iso(ts - _dt.timedelta(minutes=15)),
+                        "VCenter": "vc",
+                        "Cluster": "D",
+                        "VMHost": f"esx-d{n}",
+                        "HostId": f"d{n}",
+                        "ConnectionState": "connected",
+                        "MaintenanceMode": "false",
+                        "TieringType": "noTiering",
+                        "PhysicalMB": 98304,
+                        "DramMB": 98304,
+                        "NvmeTierMB": 0,
+                        "VMsOn": 10,
+                        "AssignedMB": 90000,
+                        "Samples": 45,
+                        "ActiveAvgMB": 7000,
+                        "ActiveP95MB": 7560,
+                        "ActiveMaxMB": 8400,
+                        "ConsumedAvgMB": 69091,
+                        "ConsumedMaxMB": 70473,
+                        "BalloonMaxMB": 0,
+                        "SwapUsedMaxMB": 0,
+                        "CpuCores": 16,
+                        "CpuThreads": 32,
+                        "CpuMhz": 2600,
+                        "CpuAvgPct": 20,
+                        "CpuP95Pct": 45,
+                        "CpuMaxPct": 60,
+                    }
+                )
+            runs.append(
+                {
+                    "Timestamp": mt.iso(ts),
+                    "VCenter": "vc",
+                    "Status": "ok",
+                    "Hosts": 4,
+                    "HostsConnected": 4,
+                    "VMsTotal": 44,
+                    "VMsOn": 40,
+                    "VMsOff": 4,
+                    "VMsSuspended": 0,
+                    "Templates": 2,
+                    "VMsExcluded": 0,
+                    "VMsWithoutStats": 0,
+                    "HostsWithoutStats": 0,
+                    "DurationSec": 4,
+                    "Message": "",
+                }
+            )
         mt.append_csv(os.path.join(data, "host-2026-09.csv"), mt.HOST_FIELDS, rows)
         mt.append_csv(os.path.join(data, "run-2026-09.csv"), mt.RUN_FIELDS, runs)
         cls.report = os.path.join(cls.tmp, "report.html")
         cfg = config(cls.tmp, support_contact="https://example.com/help")
-        with io.open(TEMPLATE, encoding="utf-8") as handle:
+        with open(TEMPLATE, encoding="utf-8") as handle:
             template = handle.read()
         payload = mt.script_safe_json(mt.build_report_data(cfg, now, 30, "test"))
-        with io.open(cls.report, "w", encoding="utf-8") as handle:
+        with open(cls.report, "w", encoding="utf-8") as handle:
             handle.write(template.replace(mt.DATA_PLACEHOLDER, payload, 1))
 
     @classmethod
@@ -338,8 +486,10 @@ class RenderTest(unittest.TestCase):
     def render(self, mode="simple", tier="100", lang="en"):
         out = subprocess.run(
             ["node", os.path.join(ROOT, "tests", "run_report.js"), self.report, mode, tier, lang],
-            capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, "render failed (%s/%s/%s):\n%s" % (mode, tier, lang, out.stderr))
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(out.returncode, 0, f"render failed ({mode}/{tier}/{lang}):\n{out.stderr}")
         return json.loads(out.stdout)
 
     def test_every_mode_language_and_ratio_renders(self):
@@ -347,11 +497,11 @@ class RenderTest(unittest.TestCase):
             for tier in ("50", "100", "200", "400"):
                 for lang in ("en", "de"):
                     r = self.render(mode, tier, lang)
-                    self.assertEqual(len(r["cases"]), 2, "no cases for %s/%s/%s" % (mode, tier, lang))
+                    self.assertEqual(len(r["cases"]), 2, f"no cases for {mode}/{tier}/{lang}")
                     joined = " ".join(r["kpis"] + r["cases"]) + r["verdict"] + r["funnel"] + r["confidence"]
                     joined += " ".join(" ".join(row) for row in r["decision"] + r["hostTable"] + r["sizing"])
                     for bad in ("NaN", "undefined", "[object", "Infinity"):
-                        self.assertNotIn(bad, joined, "%s in %s/%s/%s" % (bad, mode, tier, lang))
+                        self.assertNotIn(bad, joined, f"{bad} in {mode}/{tier}/{lang}")
 
     def test_three_views(self):
         summary, simple, expert = self.render("summary"), self.render("simple"), self.render("expert")
@@ -405,13 +555,13 @@ class RenderTest(unittest.TestCase):
         next property access throws - which silently blanks the whole report, because the
         failure happens before the first render. Cheap to check, expensive to miss.
         """
-        with io.open(TEMPLATE, encoding="utf-8") as handle:
+        with open(TEMPLATE, encoding="utf-8") as handle:
             html = handle.read()
         js = re.findall(r"<script>(.*?)</script>", html, re.S)[-1]
         used = set(re.findall(r'\$\("([A-Za-z0-9_]+)"\)', js))
         present = set(re.findall(r'\bid="([A-Za-z0-9_]+)"', html))
         dangling = sorted(used - present)
-        self.assertEqual(dangling, [], "JavaScript references elements that do not exist: %s" % dangling)
+        self.assertEqual(dangling, [], f"JavaScript references elements that do not exist: {dangling}")
 
     def test_verdict_names_the_decision_metric(self):
         r = self.render("simple")
@@ -426,12 +576,13 @@ class RenderTest(unittest.TestCase):
             rows = self.render("simple", tier)["sizing"]
             row = [r for r in rows[1:] if r[0] == "D"][0]
             out = {}
-            for head, cell in zip(rows[0][1:], row[1:]):
+            for head, cell in zip(rows[0][1:], row[1:], strict=False):
                 try:
                     out[head] = float(cell.replace(",", ""))
                 except ValueError:
-                    out[head] = cell          # e.g. the DIMM population, "8 x 16 GB"
+                    out[head] = cell  # e.g. the DIMM population, "8 x 16 GB"
             return out
+
         small, big = figures("50"), figures("400")
         needed = [k for k in small if k.startswith("DRAM needed")][0]
         saved = [k for k in small if k.startswith("DRAM saved") and "measured" not in k][0]
@@ -461,7 +612,7 @@ class VerdictLogicTest(unittest.TestCase):
         if not shutil.which("node"):
             raise unittest.SkipTest("node is not installed")
         cls.tmp = tempfile.mkdtemp()
-        with io.open(TEMPLATE, encoding="utf-8") as handle:
+        with open(TEMPLATE, encoding="utf-8") as handle:
             cls.template = handle.read()
 
     @classmethod
@@ -474,23 +625,74 @@ class VerdictLogicTest(unittest.TestCase):
         """A steady host over 30 days, sizes in GB."""
         t0 = 1780000000 // 3600 * 3600
         gb = 1024
-        s = [[t0 + i * 3600, 10, assigned * gb, active * gb, active * gb, active * gb, consumed * gb, 0, 0, dram * gb,
-              consumed * gb, 0, cpu, cpu, cpu, None, None] for i in range(30 * 24)]
-        return {"key": "vc|" + name, "vc": "vc", "name": name, "cluster": cluster, "tiering": "", "dramMB": dram * gb,
-                "nvmeMB": 0, "physMB": dram * gb, "cores": 32, "threads": 64, "mhz": 2500, "s": s}
+        s = [
+            [
+                t0 + i * 3600,
+                10,
+                assigned * gb,
+                active * gb,
+                active * gb,
+                active * gb,
+                consumed * gb,
+                0,
+                0,
+                dram * gb,
+                consumed * gb,
+                0,
+                cpu,
+                cpu,
+                cpu,
+                None,
+                None,
+            ]
+            for i in range(30 * 24)
+        ]
+        return {
+            "key": "vc|" + name,
+            "vc": "vc",
+            "name": name,
+            "cluster": cluster,
+            "tiering": "",
+            "dramMB": dram * gb,
+            "nvmeMB": 0,
+            "physMB": dram * gb,
+            "cores": 32,
+            "threads": 64,
+            "mhz": 2500,
+            "s": s,
+        }
 
     def render(self, name, hosts, mode="simple"):
-        meta = {"title": "t", "support": "", "generatedUtc": "2026-06-01T00:00:00Z", "fromUtc": "2026-05-01T00:00:00Z",
-                "toUtc": "2026-06-01T00:00:00Z", "days": 30, "lang": "en", "candidatePct": 40, "thresholdPct": 50,
-                "tierRatio": 1, "coldPct": 40, "hotPct": 75, "ramBoundPct": 70, "cpuIdlePct": 50, "bucketHours": 1,
-                "intervalMinutes": 60, "vcenters": ["vc"], "builder": "test",
-                "failover": {"stretched": False, "stretchedClusters": []}}
+        meta = {
+            "title": "t",
+            "support": "",
+            "generatedUtc": "2026-06-01T00:00:00Z",
+            "fromUtc": "2026-05-01T00:00:00Z",
+            "toUtc": "2026-06-01T00:00:00Z",
+            "days": 30,
+            "lang": "en",
+            "candidatePct": 40,
+            "thresholdPct": 50,
+            "tierRatio": 1,
+            "coldPct": 40,
+            "hotPct": 75,
+            "ramBoundPct": 70,
+            "cpuIdlePct": 50,
+            "bucketHours": 1,
+            "intervalMinutes": 60,
+            "vcenters": ["vc"],
+            "builder": "test",
+            "failover": {"stretched": False, "stretchedClusters": []},
+        }
         path = os.path.join(self.tmp, name + ".html")
         payload = mt.script_safe_json({"schema": 4, "meta": meta, "runs": [], "hosts": hosts, "vms": []})
-        with io.open(path, "w", encoding="utf-8") as handle:
+        with open(path, "w", encoding="utf-8") as handle:
             handle.write(self.template.replace(mt.DATA_PLACEHOLDER, payload, 1))
-        out = subprocess.run(["node", os.path.join(ROOT, "tests", "run_report.js"), path, mode, "100", "en"],
-                             capture_output=True, text=True)
+        out = subprocess.run(
+            ["node", os.path.join(ROOT, "tests", "run_report.js"), path, mode, "100", "en"],
+            capture_output=True,
+            text=True,
+        )
         self.assertEqual(out.returncode, 0, out.stderr)
         r = json.loads(out.stdout)
         r["new"], r["retro"] = [re.sub(r"\s+", " ", c) for c in r["cases"]]
@@ -505,25 +707,30 @@ class VerdictLogicTest(unittest.TestCase):
         self.assertEqual(r["sizing"][1][usable], "303")
 
     def test_standalone_hosts_are_sized_one_by_one(self):
-        r = self.render("standalone", [self.host("esx1", "(standalone)", 256, 300, 30, 200, 20),
-                                       self.host("esx2", "(standalone)", 256, 300, 30, 200, 20)])
+        r = self.render(
+            "standalone",
+            [
+                self.host("esx1", "(standalone)", 256, 300, 30, 200, 20),
+                self.host("esx2", "(standalone)", 256, 300, 30, 200, 20),
+            ],
+        )
         self.assertIn("Full saving", r["new"])
         self.assertNotIn("No workload", r["new"])
         self.assertEqual(sorted(row[0] for row in r["sizing"][1:]), ["esx1 (standalone)", "esx2 (standalone)"])
 
     def test_the_badge_follows_the_clusters_that_have_a_saving(self):
         # A big hot cluster pulls the fleet ratio above 40%; the small cold one still saves DRAM.
-        hosts = [self.host("h%d" % i, "Hot", 1024, 1200, 500, 700, 30) for i in range(4)]
-        hosts += [self.host("c%d" % i, "Cold", 512, 800, 40, 400, 30) for i in range(2)]
+        hosts = [self.host(f"h{i}", "Hot", 1024, 1200, 500, 700, 30) for i in range(4)]
+        hosts += [self.host(f"c{i}", "Cold", 512, 800, 40, 400, 30) for i in range(2)]
         r = self.render("mixed", hosts)
         self.assertIn("Full saving", r["new"])
         self.assertNotIn("Little to gain", r["new"])
         self.assertNotIn("Too much of the memory", r["new"])
-        self.assertIn("5.0%", r["new"])      # active P95 / assigned of the cold cluster alone
+        self.assertIn("5.0%", r["new"])  # active P95 / assigned of the cold cluster alone
 
     def test_a_saving_of_nothing_is_little_to_gain(self):
         # Overcommitted: assigned / 2 is already all the DRAM these hosts have.
-        r = self.render("overcommitted", [self.host("o%d" % i, "O", 256, 600, 30, 200, 20) for i in range(2)])
+        r = self.render("overcommitted", [self.host(f"o{i}", "O", 256, 600, 30, 200, 20) for i in range(2)])
         self.assertIn("Little to gain", r["new"])
         self.assertIn("no more DRAM than they would need", r["new"])
         self.assertNotIn("Full saving", r["new"])
@@ -533,18 +740,18 @@ class VerdictLogicTest(unittest.TestCase):
         # the cluster's active / consumed stays at 20% and its chart is a flat line.
         a, b = self.host("a", "V", 512, 300, 40, 200, 20), self.host("b", "V", 512, 300, 10, 50, 20)
         half = len(a["s"]) // 2
-        for ra, rb in zip(a["s"][half:], b["s"][half:]):
+        for ra, rb in zip(a["s"][half:], b["s"][half:], strict=False):
             for col in (3, 4, 5, 6, 10):
                 ra[col], rb[col] = rb[col], ra[col]
         r = self.render("vmotion", [a, b])
         self.assertEqual(len(r["clusterTrend"]), 1)
         self.assertIn("Active / consumed 20.0%", r["clusterTrend"][0]["title"])
         ys = {pt.split(",")[1] for pt in re.split(r"[ML]", r["clusterTrend"][0]["line"]) if pt}
-        self.assertEqual(len(ys), 1, "the cluster line moved with the vMotion: %s" % sorted(ys))
+        self.assertEqual(len(ys), 1, f"the cluster line moved with the vMotion: {sorted(ys)}")
 
     def test_cluster_charts_are_part_of_the_decision_board(self):
-        hosts = [self.host("h%d" % i, "Hot", 1024, 1200, 500, 700, 30) for i in range(2)]
-        hosts += [self.host("c%d" % i, "Cold", 512, 800, 40, 400, 30) for i in range(2)]
+        hosts = [self.host(f"h{i}", "Hot", 1024, 1200, 500, 700, 30) for i in range(2)]
+        hosts += [self.host(f"c{i}", "Cold", 512, 800, 40, 400, 30) for i in range(2)]
         simple = self.render("boards", hosts)
         # same order as the candidate bars: most cold memory first
         self.assertEqual([c["title"].split(" ")[0] for c in simple["clusterTrend"]], ["Cold", "Hot"])

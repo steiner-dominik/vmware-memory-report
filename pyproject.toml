@@ -12,3 +12,22 @@ dependencies = []
 [tool.uv]
 # Scripts and a container app, not an installable package.
 package = false
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py315"
+# The standalone scripts run on whatever python3 a collector host has (README: 3.6+);
+# 3.7 is the oldest target ruff knows. No syntax "upgrades" for them (UP is off below).
+per-file-target-version = { "python/memtier.py" = "py37", "examples/*.py" = "py37" }
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"python/memtier.py" = ["UP"]
+"examples/*.py" = ["UP"]
