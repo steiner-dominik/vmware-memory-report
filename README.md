@@ -1,4 +1,14 @@
-# vmware-memory-report
+# 🧠 VMware Memory Report
+
+[![CI](https://github.com/steiner-dominik/vmware-memory-report/actions/workflows/ci.yml/badge.svg)](https://github.com/steiner-dominik/vmware-memory-report/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/steiner-dominik/vmware-memory-report)](https://github.com/steiner-dominik/vmware-memory-report/releases)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/steiner-dominik/vmware-memory-report/badge)](https://scorecard.dev/viewer/?uri=github.com/steiner-dominik/vmware-memory-report)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Container](https://img.shields.io/badge/ghcr.io-container-blue)](https://github.com/steiner-dominik/vmware-memory-report/pkgs/container/vmware-memory-report)
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-%E2%9D%A4-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/steiner-dominik)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-donate-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/dominik_steiner)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dominik.st)
 
 **Find out whether NVMe memory tiering can cut your VMware memory bill, based on weeks of real data instead of a guess.**
 
@@ -47,7 +57,7 @@ A single look at vCenter won't tell you. Active memory swings with backups, batc
 * **Which VMs are oversized?** Worst-day active vs. configured memory per VM.
 * **Which hosts need a tier rather than a new host?** Memory full, CPUs idle — that host gains capacity from NVMe instead of from another socket.
 
-## ✨ What you get
+## ✨ Features
 
 * 📊 **One HTML report**, self-contained, works offline, light and dark mode.
 * 🔄 **Always up to date:** the report is rebuilt after every run and overwrites the previous one. No history is lost, the raw data stays in CSV files.
@@ -355,6 +365,58 @@ DRAM and shows what is already on NVMe in its own column.
 * **Stretched clusters:** after a site failure only half of the cluster is left, so the report checks against 50% of the cluster instead of "cluster minus one host". The report lets you switch between the models. This affects the failover section only — the tiering decision is made per host on active vs. consumed memory, which a failure does not change.
 * **Manual runs:** `Invoke-MemTierCollector.ps1` and `memtier.py collect` rebuild the report after collecting. Use `-NoReport` / `--no-report` to skip that, or `New-MemTierReport.ps1` / `memtier.py report` to only rebuild it.
 * **Exit codes:** `0` ok, `1` failed, `2` partial (some hosts or VMs returned no data).
+
+## 🏷️ Versioning & releases
+
+Releases use **calendar versioning** `YYYY.M.N`, e.g. `2026.12.0`: year, month and a
+counter within the month. **Actions → Release → Run workflow** cuts the next version
+from `main` (publishing a release in the GitHub UI works too); the tests run against the
+tag, then the multi-arch image is pushed to GHCR as `<version>`, `<year>.<month>` and
+`latest`, with SBOM and build provenance (see [release.yml](.github/workflows/release.yml)).
+Every release also carries the PowerShell and Python scripts with their templates
+(no container needed), and images are built for `linux/amd64`, `linux/arm64` and
+`linux/arm/v7`; pushes to `main` publish `:edge`. The Home Assistant app pins the exact
+version, so publish the release here before bumping it there. Releases up to `26.11.01`
+used `YY.MM.NN`. Changes are listed in the [changelog](CHANGELOG.md) and the GitHub release notes.
+
+## 🔒 Security
+
+- A **read-only** vCenter account is all it needs; nothing is changed in vCenter, and the
+  password never appears in the log.
+- **Home Assistant app:** only the ingress proxy is let in; the health endpoint stays open
+  for the watchdog.
+- **Standalone container:** the web interface asks for basic auth (`MEMTIER_UI_PASSWORD`);
+  the compose file runs it as a normal user with a read-only root filesystem.
+- See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## 🛠️ Development
+
+Requires [uv](https://docs.astral.sh/uv/) (Python 3.15, standard library only) and Node.js
+26 for the headless report render test.
+
+```bash
+uv run python -m unittest discover -s tests -v
+uv run python examples/generate-mock-data.py examples/mock-data
+uv run python python/memtier.py report --config examples/mock.ini --output /tmp/mock-report.html
+```
+
+## ❤️ Support the project
+
+If VMware Memory Report is useful to you, you can support its development:
+
+- [GitHub Sponsors](https://github.com/sponsors/steiner-dominik)
+- [Ko-fi](https://ko-fi.com/dominik_steiner)
+- [Buy Me a Coffee](https://buymeacoffee.com/dominik.st)
+
+## 📄 License
+
+[MIT](LICENSE)
+
+## ⚖️ Disclaimer
+
+**This project is not affiliated with, endorsed by, or supported by VMware or Broadcom.**
+VMware, vSphere, vCenter and VCF are trademarks of Broadcom. This software is provided
+"as is", without any warranty. Use at your own risk.
 
 ---
 

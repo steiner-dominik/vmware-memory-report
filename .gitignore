@@ -15,6 +15,7 @@ examples/mock-reports/
 VMware_Memory_Tiering_Snapshot_*
 MemTier_Report*.html
 *.lock
+!uv.lock
 
 # OS / editor / tooling
 .DS_Store
@@ -23,3 +24,7 @@ __pycache__/
 .claude/
 .vscode/
 .idea/
+
+.env.*
+!.env.example
+secrets/

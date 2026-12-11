@@ -4,3 +4,9 @@
 !container/
 **/__pycache__
 **/*.pyc
+
+.git
+.env
+.env.*
+secrets
+.claude

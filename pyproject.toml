@@ -1,0 +1,14 @@
+[project]
+name = "vmware-memory-report"
+# Releases are versioned by their git tag (CalVer YYYY.M.N); the image receives it as
+# a build argument. This package version is intentionally meaningless.
+version = "0.0.0"
+description = "Hourly VMware memory tiering collector with a self-contained trend report"
+license = "MIT"
+requires-python = ">=3.15"
+# Standard library only, on purpose: the Python edition runs anywhere without installing packages.
+dependencies = []
+
+[tool.uv]
+# Scripts and a container app, not an installable package.
+package = false

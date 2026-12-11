@@ -10,54 +10,65 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name: Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
+      # Python version from .python-version (3.15); no packages to install.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
 
       # Only for the headless render test, which executes the report's own JavaScript
       # against a DOM shim. Nothing at runtime needs node.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: 26
 
       - name: Compile
-        run: python -m py_compile python/memtier.py container/memtier_app.py examples/generate-mock-data.py
+        run: uv run python -m py_compile python/memtier.py container/memtier_app.py examples/generate-mock-data.py
 
       - name: Unit tests
-        run: python -m unittest discover -s tests -v
+        run: uv run python -m unittest discover -s tests -v
 
       - name: Build the mock report with the standalone script
         # The scripts stay usable on their own; the container must not become a requirement.
         run: |
           set -eu
-          python examples/generate-mock-data.py examples/mock-data
-          python python/memtier.py report --config examples/mock.ini --output /tmp/mock-report.html
+          uv run python examples/generate-mock-data.py examples/mock-data
+          uv run python python/memtier.py report --config examples/mock.ini --output /tmp/mock-report.html
           test -s /tmp/mock-report.html
           if grep -q '/\*__MEMTIER_DATA__\*/null' /tmp/mock-report.html; then
             echo "::error::The data placeholder was not replaced."
             exit 1
           fi
 
-  image:
-    name: Build image
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Build only; publishing happens in release.yml.
-      - uses: docker/build-push-action@v7
+      # Every release platform must build; publishing happens in release.yml
+      # (and as :edge for pushes to main, at the end of this job).
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -139,7 +150,7 @@ jobs:
           docker run -d --name sa --user 1000:1000 --read-only --tmpfs /tmp \
             --cap-drop ALL --security-opt no-new-privileges:true \
             -e MEMTIER_UI_PASSWORD=pw -p 18080:8080 -v sa-data:/data vmware-memory-report:ci
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             docker logs sa 2>&1 | grep -q 'report written' && break
             sleep 1
           done
@@ -158,3 +169,40 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -u admin:pw http://127.0.0.1:18080/report)" = 200
           curl -sf -u admin:pw http://127.0.0.1:18080/api/status | grep -q '"hosts": 19'
           docker rm -f sa
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publish :edge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: true
+          tags: ghcr.io/${{ github.repository }}:edge
+          cache-from: type=gha
+          build-args: |
+            VERSION=edge-${{ github.sha }}
+            REVISION=${{ github.sha }}
+
+  secrets:
+    uses: steiner-dominik/.github/.github/workflows/secrets.yml@21f277d784a46911e89c6a29bc48afd5b136fe33 # 2026.12.2
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # Dependabot patch/minor updates merge only after every CI job above passed
+  # (works without branch rulesets, which private repos on GitHub Free lack).
+  dependabot:
+    needs: [test, build, secrets]
+    if: github.event_name == 'pull_request'
+    uses: steiner-dominik/.github/.github/workflows/dependabot-auto-merge.yml@21f277d784a46911e89c6a29bc48afd5b136fe33 # 2026.12.2
+    permissions:
+      contents: write
+      pull-requests: write

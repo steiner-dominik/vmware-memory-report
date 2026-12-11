@@ -1,8 +1,17 @@
 # Changelog
 
-Container and Home Assistant app releases use `YY.MM.NN` (tag `vYY.MM.NN`), where
-`NN` counts releases within the month. The PowerShell and Python scripts are
+Releases use CalVer `YYYY.M.N` (like Home Assistant), e.g. `2026.12.0`: the year,
+the month and a counter within the month. Releases up to `26.11.01` used `YY.MM.NN`. The PowerShell and Python scripts are
 attached to every release.
+
+## Unreleased
+
+- **Versioning switches to CalVer `YYYY.M.N`**; releases are cut with **Actions →
+  Release → Run workflow**. Release notes still come from this changelog and every
+  release still carries the scripts, templates and compose files.
+- CI: Python 3.15 via uv, Node 26 for the render test, every release platform built on
+  each PR, shared gitleaks and PR-title checks, Dependabot patch/minor auto-merge after
+  green CI, OpenSSF Scorecard, monthly GHCR cleanup (dry run). `:edge` is published by CI.
 
 ## 26.11.01
 
